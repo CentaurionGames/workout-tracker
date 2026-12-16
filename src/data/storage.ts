@@ -1,6 +1,6 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
-import { SCHEMA_VERSION, setId, type Adjustment, type LoggedSet, type Session } from './types';
+import { adjustmentId, SCHEMA_VERSION, setId, type Adjustment, type LoggedSet, type Session } from './types';
 
 export interface Settings {
   painLimits: PainLimits;
@@ -28,7 +28,10 @@ export type Change =
   | { put: 'session'; value: Session }
   | { put: 'set'; value: LoggedSet }
   | { put: 'settings'; value: Settings }
-  | { remove: 'session' | 'set'; id: string };
+  | { put: 'adjustment'; value: Adjustment }
+  | { remove: 'session' | 'set' | 'adjustment'; id: string }
+  /** Empties everything. Used just before restoring a backup, in the same save. */
+  | { clear: 'all' };
 
 /** Everything the app needs from storage. The synced version will follow the same shape. */
 export interface AppStorage {
@@ -39,7 +42,8 @@ export interface AppStorage {
   onOutsideChange(listener: () => void): void;
 }
 
-const STORES = { session: 'sessions', set: 'sets', settings: 'settings' } as const;
+const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments' } as const;
+const ALL = Object.values(STORES);
 
 export class LocalStorage implements AppStorage {
   private db: Promise<IDBPDatabase> | null = null;
@@ -50,7 +54,7 @@ export class LocalStorage implements AppStorage {
   private open(): Promise<IDBPDatabase> {
     this.db ??= openDB(this.name, SCHEMA_VERSION, {
       upgrade(db) {
-        for (const store of ['sessions', 'sets', 'adjustments', 'settings']) db.createObjectStore(store);
+        for (const store of ALL) db.createObjectStore(store);
       },
       blocking: () => this.close(),
       terminated: () => { this.db = null; },
@@ -76,7 +80,7 @@ export class LocalStorage implements AppStorage {
 
   load(): Promise<AppData> {
     return this.attempt(async (db) => {
-      const tx = db.transaction(['sessions', 'sets', 'adjustments', 'settings']);
+      const tx = db.transaction(ALL);
       const [sessions, sets, adjustments, settings] = await Promise.all([
         tx.objectStore('sessions').getAll(), tx.objectStore('sets').getAll(),
         tx.objectStore('adjustments').getAll(), tx.objectStore('settings').get('main'),
@@ -89,9 +93,10 @@ export class LocalStorage implements AppStorage {
   async save(changes: readonly Change[]): Promise<void> {
     try {
       const db = await this.open();
-      const tx = db.transaction(['sessions', 'sets', 'settings'], 'readwrite');
+      const tx = db.transaction(ALL, 'readwrite');
       for (const c of changes) {
-        if ('remove' in c) void tx.objectStore(STORES[c.remove]).delete(c.id);
+        if ('clear' in c) for (const store of ALL) void tx.objectStore(store).clear();
+        else if ('remove' in c) void tx.objectStore(STORES[c.remove]).delete(c.id);
         else void tx.objectStore(STORES[c.put]).put(c.value, keyOf(c));
       }
       tx.commit();
@@ -113,5 +118,6 @@ function keyOf(change: Extract<Change, { put: string }>): string {
     case 'session': return change.value.id;
     case 'set': return setId(change.value);
     case 'settings': return 'main';
+    case 'adjustment': return adjustmentId(change.value);
   }
 }

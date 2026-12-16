@@ -24,6 +24,10 @@ export const browserJournal: Journal = {
     try {
       if (changes.length) localStorage.setItem(KEY, JSON.stringify(changes));
       else localStorage.removeItem(KEY);
-    } catch { /* Full or blocked. The main database is still being written to. */ }
+    } catch {
+      // Full or blocked. The main database is still being written to, so only make sure
+      // that an older copy is not left behind.
+      try { localStorage.removeItem(KEY); } catch { /* Nothing more to do. */ }
+    }
   },
 };

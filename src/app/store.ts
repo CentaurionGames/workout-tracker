@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { EXERCISES, exercisesFor, type ExerciseId } from '../config/exercises';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, LocalStorage, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
-import { setId, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
+import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
 import { skipRestForPain } from '../logic/pain';
 import { nextWorkout, SetIndex } from '../logic/sessions';
 import { nextExercise } from '../logic/workout';
@@ -11,6 +11,8 @@ export interface AppState extends AppData {
   ready: boolean;
   /** Set when something could not be saved. The changes are kept and tried again. */
   error: string | null;
+  /** The last edit or delete, while it can still be taken back. */
+  undo: { text: string; changes: Change[] } | null;
 }
 
 export function localDate(now = new Date()): LocalDate {
@@ -23,7 +25,7 @@ const newId = (): string =>
 
 export class AppStore {
   private state: AppState = {
-    ready: false, error: null, sessions: [], sets: [], adjustments: [], settings: DEFAULT_SETTINGS,
+    ready: false, error: null, undo: null, sessions: [], sets: [], adjustments: [], settings: DEFAULT_SETTINGS,
   };
   private listeners = new Set<() => void>();
   /** Sent to storage but not confirmed, oldest first. */
@@ -60,19 +62,23 @@ export class AppStore {
 
   /** Updates the screen at once, then saves. */
   private apply(changes: Change[]): void {
-    let { sessions, sets, settings } = this.state;
+    let { sessions, sets, settings, adjustments } = this.state;
     for (const c of changes) {
-      if ('remove' in c) {
-        if (c.remove === 'session') sessions = sessions.filter((s) => s.id !== c.id);
+      if ('clear' in c) {
+        [sessions, sets, adjustments, settings] = [[], [], [], DEFAULT_SETTINGS];
+      } else if ('remove' in c) {
+        if (c.remove === 'adjustment') adjustments = adjustments.filter((a) => adjustmentId(a) !== c.id);
+        else if (c.remove === 'session') sessions = sessions.filter((s) => s.id !== c.id);
         else sets = sets.filter((s) => setId(s) !== c.id);
       } else if (c.put === 'session') sessions = [...sessions.filter((s) => s.id !== c.value.id), c.value];
       else if (c.put === 'set') sets = [...sets.filter((s) => setId(s) !== setId(c.value)), c.value];
+      else if (c.put === 'adjustment') adjustments = [...adjustments.filter((a) => adjustmentId(a) !== adjustmentId(c.value)), c.value];
       else settings = c.value;
     }
     const entry = { changes, saved: false };
     this.pending.push(entry);
     this.writeJournal();
-    this.set({ sessions, sets, settings });
+    this.set({ sessions, sets, settings, adjustments, undo: null });
     void this.send(changes, [entry]);
   }
 
@@ -106,6 +112,20 @@ export class AppStore {
     await this.send(entries.flatMap((e) => e.changes), entries, false);
   };
 
+  /** For changes to history: the same as any other change, but it can be taken back. */
+  edit(text: string, changes: Change[]): void {
+    const undo = { text, changes: inverse(this.state, changes) };
+    this.apply(changes);
+    this.set({ undo });
+  }
+
+  takeBack = (): void => {
+    if (this.state.undo) this.apply(this.state.undo.changes);
+  };
+  forgetUndo = (): void => {
+    if (this.state.undo) this.set({ undo: null });
+  };
+
   startWorkout(painBefore: number, skipped: SkippedExercise[]): Session {
     const history = historyOf(this.state);
     const workout = nextWorkout(history);
@@ -137,12 +157,15 @@ export class AppStore {
     if (session) this.apply([{ put: 'session', value: { ...session, ...patch } }]);
   }
 
-  /** For a workout started by accident, or a rest day logged by accident. */
   deleteSession(id: string): void {
-    this.apply([
+    this.apply(this.sessionRemoval(id));
+  }
+
+  sessionRemoval(id: string): Change[] {
+    return [
       { remove: 'session', id },
       ...this.state.sets.filter((s) => s.sessionId === id).map((s) => ({ remove: 'set' as const, id: setId(s) })),
-    ]);
+    ];
   }
 
   /** Saves a set and moves on: rests, then the next set or exercise. */
@@ -188,6 +211,38 @@ export class AppStore {
     this.apply([{ put: 'settings', value: { ...this.state.settings, ...patch } }]);
   }
 }
+
+/** The changes that would put things back as they are now. */
+function inverse(now: AppData, changes: readonly Change[]): Change[] {
+  if (changes.some((c) => 'clear' in c)) return everything(now);
+  return changes.flatMap((c): Change[] => {
+    if ('clear' in c) return [];
+    const kind = 'remove' in c ? c.remove : c.put;
+    if (kind === 'settings') return [{ put: 'settings', value: now.settings }];
+    if (kind === 'session') {
+      const id = 'remove' in c ? c.id : (c.value as Session).id;
+      const value = now.sessions.find((s) => s.id === id);
+      return [value ? { put: 'session', value } : { remove: 'session', id }];
+    }
+    if (kind === 'set') {
+      const id = 'remove' in c ? c.id : setId(c.value as LoggedSet);
+      const value = now.sets.find((s) => setId(s) === id);
+      return [value ? { put: 'set', value } : { remove: 'set', id }];
+    }
+    const id = 'remove' in c ? c.id : adjustmentId(c.value as Adjustment);
+    const value = now.adjustments.find((a) => adjustmentId(a) === id);
+    return [value ? { put: 'adjustment', value } : { remove: 'adjustment', id }];
+  });
+}
+
+/** Replaces all data with this, in one save. */
+export const everything = (data: AppData): Change[] => [
+  { clear: 'all' },
+  ...data.sessions.map((value) => ({ put: 'session' as const, value })),
+  ...data.sets.map((value) => ({ put: 'set' as const, value })),
+  ...data.adjustments.map((value) => ({ put: 'adjustment' as const, value })),
+  { put: 'settings', value: data.settings },
+];
 
 export const historyOf = (s: AppData): History =>
   ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg });

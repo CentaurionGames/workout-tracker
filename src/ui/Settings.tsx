@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { store, useApp } from '../app/store';
 import { LEG_EXTENSION_CHECKLIST } from '../config/exercises';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
+import { DataPanel } from './DataPanel';
 
-export function Settings() {
-  const { settings, error } = useApp();
+export function Settings({ section }: { section?: string }) {
+  const { settings } = useApp();
+  useEffect(() => { if (section) document.getElementById(section)?.scrollIntoView(); }, [section]);
   const limit = (key: keyof PainLimits, label: string, min: number, max: number) => (
     <label className="row setting">
       <span>{label}</span>
@@ -39,10 +41,7 @@ export function Settings() {
 
       <LegExtension />
 
-      <section className="panel stack">
-        <h2>Your data</h2>
-        <p className="quiet">{error ?? 'Saved on this device only, for now.'}</p>
-      </section>
+      <DataPanel />
     </main>
   );
 }

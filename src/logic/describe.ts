@@ -61,6 +61,13 @@ export const weekdayName = (d: LocalDate): string => WEEKDAYS[weekdayOf(d)]!;
 export const longDate = (d: LocalDate): string =>
   `${weekdayName(d)} ${asUtc(d).getUTCDate()} ${asUtc(d).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
 
+/** "18 Jan", with the year when it is not this one. */
+export const shortDate = (d: LocalDate, today?: LocalDate): string =>
+  `${asUtc(d).getUTCDate()} ${asUtc(d).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`
+  + (today && today.slice(0, 4) !== d.slice(0, 4) ? ` ${d.slice(0, 4)}` : '');
+export const monthName = (d: LocalDate): string =>
+  asUtc(d).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 export const addDays = (d: LocalDate, n: number): LocalDate =>
   new Date((dayNumber(d) + n) * 86_400_000).toISOString().slice(0, 10);
 

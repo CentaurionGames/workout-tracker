@@ -83,6 +83,8 @@ export interface History {
   plateKg?: readonly number[];
 }
 
+export const adjustmentId = (a: Adjustment): string => `${a.exerciseId}_${a.createdAt}`;
+
 /** Fixed ids, so saving the same set twice can never make a duplicate. */
 export const setId = (s: Pick<LoggedSet, 'sessionId' | 'exerciseId' | 'n'>): string =>
   `${s.sessionId}_${s.exerciseId}_${s.n}`;
