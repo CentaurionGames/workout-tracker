@@ -61,7 +61,7 @@ export function LineChart({ points, label, goal, ahead = [], marks = [], ends }:
       <svg role="img" aria-label={label} width={width} height={HEIGHT} onPointerDown={pick} onPointerMove={pick}
         onPointerLeave={() => setChosen(null)}>
         <defs><linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2E78F2" stopOpacity=".42" /><stop offset="1" stopColor="#2E78F2" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--theme-top)" stopOpacity=".42" /><stop offset="1" stopColor="var(--theme-top)" stopOpacity="0" />
         </linearGradient></defs>
         {marks.map((m) => (
           <g key={m.at}>

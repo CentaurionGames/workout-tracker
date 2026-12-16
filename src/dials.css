@@ -1,0 +1,60 @@
+/* SPOILERS. Owner: please close this file. */
+/* How each dial looks. Every number must keep 4.5:1 against what is behind it. The lit window comes from the theme. */
+.dial { --dial-rim: rgba(255,255,255,.16); --dial-soft: #B4BCC5; --dial-number: #F5F7F9; --dial-mark: #B4BCC5; --dial-tick: #59636E; --dial-face: radial-gradient(circle at 50% 18%, #2A3038 0%, #171A1E 48%, #0F1114 100%); }
+.dial .quiet { color: var(--dial-soft); }
+.dial-skin, .dial-still { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.dial-skin { transition: transform .5s var(--spring); will-change: transform; } .dragging .dial-skin { transition: none; } .dial-still svg, .dial-skin svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The middle stays plain and still, so the big number is easy to read. */
+.dial-hub { position: absolute; inset: calc(56 * var(--u)); border-radius: 50%; background: var(--dial-hub, none); pointer-events: none; }
+
+.dial[data-finish='iron'] { --dial-face: radial-gradient(circle at 50% 20%, #53575B, #35383B 60%, #26282A); --dial-mark: #D6DADE; --dial-soft: #CDD2D7; --dial-tick: #7B8187; }
+.dial[data-finish='iron'] .dial-skin, .dial[data-finish='unmoved'] .dial-skin {
+  background: radial-gradient(circle at 30% 30%, rgba(0,0,0,.28) 0 .8px, transparent 1.2px) 0 0 / 5px 7px, radial-gradient(circle at 60% 70%, rgba(255,255,255,.1) 0 .7px, transparent 1.1px) 0 0 / 7px 5px; }
+.dial[data-finish='bronze'] { --dial-face: #5A3417; --dial-hub: radial-gradient(circle at 50% 20%, #6B4020, #48290F); --dial-mark: #F7E3CC; --dial-soft: #F0D6B8; --dial-number: #FFF3E2; --dial-tick: #C58A52; --dial-rim: rgba(255,214,165,.5); }
+.dial[data-finish='bronze'] .dial-skin { background: repeating-conic-gradient(#6A3F1E 0deg .7deg, #57310F 1.4deg 2.1deg, #623818 2.8deg), conic-gradient(#6A3F1E, #57310F); opacity: .95; }
+.dial[data-finish='silver'] { --dial-face: #C4CBD2; --dial-hub: radial-gradient(circle at 50% 20%, #EDF1F4, #C9D0D6); --dial-mark: #23292F; --dial-soft: #39424B; --dial-number: #14181C; --dial-tick: #6F7983; --dial-rim: #fff; }
+.dial[data-finish='silver'] .dial-skin { background: conic-gradient(#F4F7F9, #B4BDC6 45deg, #F4F7F9 95deg, #B9C1CA 150deg, #F7F9FB 200deg, #B1BAC3 265deg, #F4F7F9 320deg, #C4CBD2, #F4F7F9); }
+.dial[data-finish='gold'] { --dial-face: #D9A441; --dial-hub: radial-gradient(circle at 50% 18%, #F0C767, #C99434); --dial-mark: #2B1C03; --dial-soft: #3C2906; --dial-number: #1E1302; --dial-tick: #7A5512; --dial-rim: #FFE9AE; --tick: 1.6deg; }
+.dial[data-finish='gold'] .dial-skin { background: conic-gradient(#F1C969, #C69030 60deg, #EDC25C 130deg, #C28C2D 215deg, #F1C969 300deg, #D19B3A, #F1C969); }
+.dial[data-finish='gold'] .dial-ticks, .dial[data-finish='unmoved'] .dial-ticks { filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
+.dial[data-finish='platinum'] { --dial-face: linear-gradient(160deg, #FFFFFF, #D5DBE1 55%, #E9EDF1); --dial-mark: #2A3138; --dial-soft: #414B55; --dial-number: #171C21; --dial-tick: #59636E; --dial-rim: #fff; --tick: .35deg; }
+.dial[data-finish='diamond'] { --dial-face: #CFE4F4; --dial-hub: linear-gradient(150deg, #F2F9FF, #C6DDEE); --dial-mark: #12304A; --dial-soft: #274762; --dial-number: #0B2236; --dial-tick: transparent; --dial-rim: #fff; }
+.dial[data-finish='diamond'] .dial-skin { background: repeating-conic-gradient(#F3FAFF 0deg 12deg, #B5D3EA 12deg 24deg, #DCEEFA 24deg 36deg, #A9CAE4 36deg 45deg); }
+.dial[data-finish='titan'] { --dial-face: radial-gradient(circle closest-side, transparent 85%, #3A3A86 91%, #3B62C9 95%, #B784D8 99%), radial-gradient(circle at 50% 30%, #474C53, #2B2F35 62%, #24262D); --dial-mark: #E1E6EC; --dial-soft: #C5CCD4; --dial-tick: #7F8894; --dial-rim: rgba(190,200,255,.6); }
+.dial[data-finish='obsidian'] { --dial-face: linear-gradient(150deg, #34363D 0%, #101115 32%, #050507 60%, #1C1D22 100%); --dial-mark: #CDD2D9; --dial-tick: #3A3D45; }
+.dial[data-finish='mythril'] { --dial-face: #B9DFD2; --dial-hub: radial-gradient(circle at 50% 20%, #E2F6EF, #AFD9CB); --dial-mark: #11372C; --dial-soft: #24493E; --dial-number: #0A2A20; --dial-tick: transparent; --dial-rim: #fff; }
+.dial[data-finish='mythril'] .dial-skin { background: conic-gradient(#D9F3EA, #A9D3C5 80deg, #DDF5EC 170deg, #A5D0C1 260deg, #D9F3EA); }
+.dial[data-finish='dragonforged'] { --dial-face: #4A1410; --dial-hub: radial-gradient(circle at 50% 20%, #5B1C14, #2E0B08); --dial-mark: #FFE1CF; --dial-soft: #F3C9B4; --dial-number: #FFF1E8; --dial-tick: transparent; --dial-rim: rgba(255,170,120,.5); }
+.dial[data-finish='dragonforged'] .dial-skin { background: radial-gradient(circle at 50% 0, #7A2A1C 0 45%, #571711 60%, #2C0A07 70%, transparent 71%) 0 0 / 22px 16px, radial-gradient(circle at 50% 0, #6E2418 0 45%, #4F150F 60%, #2C0A07 70%, transparent 71%) 11px 8px / 22px 16px; }
+.dial[data-finish='dragonforged'] .dial-still { background: conic-gradient(transparent 0 40deg, rgba(255,160,90,.16) 80deg, transparent 130deg 220deg, rgba(0,0,0,.3) 270deg, transparent 320deg); }
+.dial[data-finish='starforged'] { --dial-face: radial-gradient(circle at 30% 25%, #3A2A6B, #16133A 45%, #07071A 85%); --dial-mark: #D9DDF7; --dial-soft: #C4C9EC; --dial-tick: transparent; --dial-rim: rgba(190,180,255,.4); }
+.dial[data-finish='eclipse'] { --dial-face: radial-gradient(circle closest-side, #050505 0 88%, #3B1A05 92%, #C9690F 96.5%, #FFE3A1 99.5%); --dial-mark: #F3DDB4; --dial-soft: #E4CB9C; --dial-number: #FFF6E2; --dial-tick: #4B3A1C; --dial-rim: rgba(255,230,170,.9); }
+.dial[data-finish='eclipse']:not(.resting)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 calc(34 * var(--u)) rgba(255,160,50,.6); pointer-events: none; }
+.dial[data-finish='celestial'] { --dial-face: #061C2B; --dial-mark: #E3FBF5; --dial-soft: #C9EDE7; --dial-tick: rgba(190,255,235,.35); --dial-rim: rgba(160,255,225,.5); }
+.dial[data-finish='celestial'] .dial-still::before { content: ''; position: absolute; inset: -20%; background: radial-gradient(45% 28% at 35% 30%, rgba(52,190,130,.62), transparent), radial-gradient(40% 26% at 68% 46%, rgba(38,130,170,.7), transparent), radial-gradient(46% 24% at 42% 74%, rgba(120,70,190,.6), transparent); animation: drift 14s ease-in-out infinite alternate; }
+.dial[data-finish='worldbearer'] { --dial-face: radial-gradient(circle at 40% 28%, #14608F, #0C3F66 55%, #05182B); --dial-mark: #E5F3FF; --dial-soft: #CFE5F7; --dial-tick: rgba(255,255,255,.28); --dial-rim: rgba(170,220,255,.7); }
+.dial[data-finish='worldbearer'] .dial-still svg { width: 200%; animation: spin-world 40s linear infinite; }
+.dial[data-finish='worldbearer'] .dial-still::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset calc(-30 * var(--u)) calc(-26 * var(--u)) calc(60 * var(--u)) rgba(0,0,0,.6); }
+.dial[data-finish='unmoved'] { --dial-face: radial-gradient(circle at 50% 12%, #666B70, #43474B 48%, #303336); --dial-mark: #EEF1F3; --dial-soft: #E2E6E9; --dial-number: #fff; --dial-tick: #8D949A; --dial-rim: rgba(255,255,255,.7); --dial-hub: radial-gradient(circle at 50% 10%, #565A5E, #35383B); }
+.rune { fill: none; stroke: #2F7A64; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: rune 6s ease-in-out infinite; }
+
+/* Number styles */
+[data-number='stencil'] .dial-n:not(.time) { font-weight: 800; -webkit-mask: linear-gradient(#000 46%, transparent 46% 51%, #000 51%); mask: linear-gradient(#000 46%, transparent 46% 51%, #000 51%); }
+[data-number='scoreboard'] .dial-n { font-size: calc(68 * var(--u)); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 700; letter-spacing: -.04em; padding: 0 .16em; border-radius: .14em; background: #0B0C0E; color: #FFC46B; box-shadow: inset 0 0 0 2px #2A2F35; background-image: linear-gradient(transparent 49%, #000 49% 51%, transparent 51%); }
+[data-number='engraved'] .dial-n { font-weight: 700; text-shadow: 0 1px 0 rgba(255,255,255,.35), 0 -1px 0 rgba(0,0,0,.55); letter-spacing: -.03em; }
+
+/* Snow rests on top until the dial is turned. */
+.snow { position: absolute; left: 10%; right: 10%; top: calc(-9 * var(--u)); height: calc(46 * var(--u)); pointer-events: none; transition: transform .9s cubic-bezier(.5,0,.9,.6), opacity .9s; }
+.snow path { fill: #fff; } .snow.gone { transform: translate(38%, 90%) rotate(38deg); opacity: 0; }
+/* Rest scenes */
+.scene { position: absolute; inset: calc(9 * var(--u)); border-radius: 50%; overflow: hidden; opacity: 0; pointer-events: none; background: #0B0F16; transition: opacity .3s; } .resting .scene { opacity: 1; }
+.scene .sea { position: absolute; inset: 0; transition: transform 1s linear; } .scene .sea path { fill: #17546B; } .scene .lit { fill: #8C93A0; }
+.scene ~ .dial-text .dial-n { color: #fff; } .scene ~ .dial-text .quiet { color: #E3E8EE; } .scene ~ .dial-text { text-shadow: 0 1px 10px #000, 0 0 3px #000; }
+.dial[data-scene='recital'] .dial-text { padding-bottom: calc(96 * var(--u)); } .dial[data-scene='recital'] .dial-n { font-size: calc(62 * var(--u)); }
+.singer { position: absolute; left: 50%; bottom: calc(14 * var(--u)); transform: translateX(-50%); }
+.sleeper { position: absolute; right: -4px; top: -8px; pointer-events: none; animation: breathe 4s ease-in-out infinite; transform-origin: 50% 100%; }
+
+@keyframes drift { to { transform: translate(7%, -6%) rotate(14deg); } }
+@keyframes spin-world { to { transform: translateX(-50%); } }
+@keyframes rune { 50% { opacity: .45; } }
+@keyframes breathe { 50% { transform: scale(1.03, .98); } }

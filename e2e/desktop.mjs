@@ -98,6 +98,8 @@ await button('Replace and restore').click();
 await has('Backup restored');
 await shot('47-settings');
 await open('');
+await shot('48-first');
+await button('Later').click();
 await shot('48-today');
 for (const path of ['progress', 'exercise/flat-press', 'exercises', 'plan', 'plan/A']) { await open(path); await shot(`49-${path.replace('/', '-')}`); }
 await open('history');

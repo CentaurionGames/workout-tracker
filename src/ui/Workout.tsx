@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useSecondsLeft, useToday, useWakeLock } from '../app/hooks';
-import { playRestOver, prepareSound } from '../app/sound';
+import { journeyOf, useRewards } from '../app/rewards';
+import { playClick, playRestOver, prepareSound } from '../app/sound';
 import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import type { ExerciseId, Variant } from '../config/exercises';
 import { finishOf } from '../config/finishes';
 import { workoutName } from '../config/plan';
+import { BossArt } from '../game/art';
+import { kgLifted } from '../game/journey';
+import { RECITAL } from '../game/secrets';
+import { occasion } from '../game/show';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
@@ -17,6 +22,7 @@ import { Dial } from './Dial';
 import { EndPanel } from './EndPanel';
 import { HowToSheet } from './HowTo';
 import { PainHelp } from './PainHelp';
+import { Rival } from './Rival';
 
 const UNDO_MS = 7000;
 
@@ -38,7 +44,14 @@ function ActiveWorkout({ session }: { session: Session }) {
   const [chosen, setChosen] = useState<(Numbers & { key: string }) | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [undo, setUndo] = useState<LoggedSet | null>(null);
+  const [lifetime, setLifetime] = useState(false);
+  const { shown } = useRewards();
   useWakeLock();
+  useEffect(() => {
+    if (!lifetime) return;
+    const t = setTimeout(() => setLifetime(false), 5000);
+    return () => clearTimeout(t);
+  }, [lifetime]);
 
   const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const live = session.live!;
@@ -129,9 +142,13 @@ function ActiveWorkout({ session }: { session: Session }) {
 
   const weights = [...new Set([...ladderFor(ex, app.settings.plateKg).map((r) => r.kg), numbers.kg])].sort((a, b) => a - b);
   // The slower, harder version belongs to the suggested weight. Any other weight is done normally.
-  const chooseKg = (kg: number) => choose({ kg, variant: kg === suggestion.kg ? suggestion.variant : 'standard' });
+  const chooseKg = (kg: number) => {
+    playClick(app.settings.dialSound);
+    choose({ kg, variant: kg === suggestion.kg ? suggestion.variant : 'standard' });
+  };
   const turn = (by: number) => {
     const kg = weights[weights.indexOf(numbers.kg) + by];
+    if (app.settings.dialSound !== 'off') prepareSound();
     if (kg !== undefined) chooseKg(kg);
   };
   const changeReps = (by: number) => choose({ reps: Math.min(99, Math.max(0, numbers.reps + by)) });
@@ -166,6 +183,8 @@ function ActiveWorkout({ session }: { session: Session }) {
     setChosen({ key: `${undo.exerciseId}:${undo.n}:new`, kg: undo.weightKg, variant: undo.variant, reps: undo.reps });
     setUndo(null);
   };
+  const extras = app.settings.extras !== 'off';
+  const tonsLifted = () => (journeyOf(app).totals.weight + kgLifted(app.sets.filter((s) => s.sessionId === session.id), (x) => index.def(session, x))) / 1000;
   const ready = () => setLive({ restEndsAt: null });
 
   return (
@@ -193,14 +212,18 @@ function ActiveWorkout({ session }: { session: Session }) {
           )}
         </p>
       </div>
+      <Rival key={`rival-${id}`} state={state} />
 
       <div className="dial-area">
         <Dial weights={weights} kg={numbers.kg} onChange={chooseKg} locked={fixed || resting} finish={finishOf(app.settings.dialFinish)}
-          rest={resting ? left / Math.max(live.restSeconds, left) : null}>
+          rest={resting ? left / Math.max(live.restSeconds, left) : null} number={app.settings.numberStyle} sound={app.settings.dialSound !== 'off'}
+          scene={app.settings.restScene} snow={extras && occasion(today, undefined).snow} onHold={extras && shown.opened.has('crate:15') ? () => setLifetime(true) : undefined}>
           {resting
-            ? <><div className="dial-n time" role="timer">{clock(left)}</div><div className="quiet">Sit and rest</div></>
+            ? <><div className="dial-n time" role="timer">{clock(left)}</div><div className="quiet">{app.settings.restScene === 'recital' ? RECITAL[Math.floor(left / 12) % RECITAL.length] : 'Sit and rest'}</div></>
+            : lifetime ? <><div className="dial-n word">{Math.round(tonsLifted()).toLocaleString('en-GB')}</div><div className="quiet">tonnes, all together</div></>
             : <><div className={`dial-n${numbers.kg ? '' : ' word'}`}><Rolling value={numbers.kg || 'Body'} /></div><div className="quiet">{unitText(ex, numbers.kg)}</div></>}
         </Dial>
+        {resting && extras && shown.opened.has('crate:6') && <div className="sleeper" aria-hidden="true"><BossArt id="pip-asleep" size={46} /></div>}
         {!fixed && !resting && (
           <>
             <button className="round left" aria-label="Lighter" onClick={() => turn(-1)}><Icon name="minus" size={26} /></button>

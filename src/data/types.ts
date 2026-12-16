@@ -41,6 +41,8 @@ export interface Session {
   painNextMorning?: number | null;
   skipped: SkippedExercise[];
   status: SessionStatus;
+  /** The colours in use that day. */
+  look?: { theme: string; finish: string };
   /** Where the workout is up to. Only while it is active. */
   live?: LiveState;
   /** The device it is being done on. Only while it is active. */

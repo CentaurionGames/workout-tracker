@@ -50,7 +50,7 @@ describe('dial finish', () => {
     await storage.save([{ put: 'settings', value: { ...old, restSound: true } as typeof DEFAULT_SETTINGS }]);
     expect((await storage.load()).settings).toEqual({ ...DEFAULT_SETTINGS, restSound: true });
     const file = JSON.parse(toBackup({ sessions: [], sets: [], adjustments: [], settings: DEFAULT_SETTINGS }));
-    delete file.settings.dialFinish;
-    expect(readBackup(JSON.stringify(file)).data.settings.dialFinish).toBe('blue');
+    for (const f of ['dialFinish', 'theme', 'found', 'seen', 'notes', 'extras', 'title']) delete file.settings[f];
+    expect(readBackup(JSON.stringify(file)).data.settings).toEqual(DEFAULT_SETTINGS);
   });
 });

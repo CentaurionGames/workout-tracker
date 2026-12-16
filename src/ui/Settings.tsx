@@ -27,6 +27,14 @@ export function Settings({ section }: { section?: string }) {
             <span><strong>Edit workouts</strong><span className="quiet">Exercises, sets, reps and training days</span></span>
             <Icon name="next" />
           </a>
+          <section className="panel stack">
+            <label className="row setting"><span>Game extras</span>
+              <select value={settings.extras} onChange={(e) => store.saveSettings({ extras: e.target.value as typeof settings.extras })}>
+                <option value="full">Full</option><option value="quiet">Quiet</option><option value="off">Off</option>
+              </select></label>
+            <p className="quiet">{settings.extras === 'full' ? 'Big moments take the whole screen for a few seconds.' : settings.extras === 'quiet' ? 'Nothing takes over the screen. New things show as a line.' : 'Nothing is shown, but everything still counts in the background.'}</p>
+            <a className="row plain setting-link" href="#/collection/looks"><span><strong>Themes and dials</strong></span><Icon name="next" /></a>
+          </section>
           <SyncPanel />
           <DataPanel />
         </div>

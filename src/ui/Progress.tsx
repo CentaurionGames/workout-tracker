@@ -10,6 +10,7 @@ import { byStatus, estimateText, headline, longTerm, personalBests, sessionsPerW
 import { exerciseState, type Entry, type ExerciseState } from '../logic/progression';
 import { readyEstimate, statusOf, totalReps } from '../logic/ready';
 import { Icon, Sheet } from './bits';
+import { Body } from './Body';
 import { LineChart, WeekBars } from './Chart';
 
 export function Progress() {
@@ -44,6 +45,7 @@ export function Progress() {
           {!wide && <button className="btn" onClick={() => go('history')}>See full history</button>}
         </section>
       )}
+      {started && app.settings.extras !== 'off' && <Body />}
       <ul className="list panel">
         {states.map((s) => (
           <li key={s.exerciseId}>

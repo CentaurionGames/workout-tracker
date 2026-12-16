@@ -174,6 +174,30 @@ describe('sync', () => {
     expect(mac.store.get().settings.installHintHidden).toBe(false);
   });
 
+  it('joins what was earned on two devices, whichever sends first, and never loses any', async () => {
+    const account = new Account();
+    const [phone, mac] = [await device(account), await device(account)];
+    await settled(phone, mac);
+    account.online = false;
+    phone.store.mark('found', { a: '2026-01-02', both: '2026-01-05' });
+    await new Promise((r) => setTimeout(r, 5));
+    mac.store.mark('found', { b: '2026-01-03', both: '2026-01-04' });
+    await vi.waitFor(() => expect(mac.status()?.state).toBe('offline'));
+    account.online = true;
+    await mac.retry();
+    await phone.retry();
+    const all = { a: '2026-01-02', b: '2026-01-03', both: '2026-01-04' };
+    await vi.waitFor(() => { for (const d of [phone, mac]) expect(d.store.get().settings.found).toEqual(all); }, 5000);
+    await settled(phone, mac);
+    expect(account.docs.get('settings/found')!.value).toEqual(all);
+  });
+  it('keeps what was earned when a setting is undone', async () => {
+    const { store } = await device(new Account(), false);
+    store.edit('Plan changed', [{ put: 'settings', value: { ...store.get().settings, restSound: true } }]);
+    store.mark('found', { a: '2026-01-02' });
+    store.takeBack();
+    expect(store.get().settings).toMatchObject({ restSound: false, found: { a: '2026-01-02' } });
+  });
   it('uploads what was logged before signing in, and joins both devices together', async () => {
     const account = new Account();
     const data = simulate(60, day(60));

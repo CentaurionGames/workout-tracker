@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { go, useToday, useWide } from '../app/hooks';
 import { activeSession, isElsewhere } from '../app/device';
+import { useRewards } from '../app/rewards';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
-import { totalXp } from '../game/xp';
+import { CRATES } from '../game/secrets';
+import { occasion, surprisePair } from '../game/show';
 import { addDays, longDate, minutesFor, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
 import { needsMorningCheck, painPlan, painSkips, painSwap } from '../logic/pain';
 import { exerciseState } from '../logic/progression';
@@ -12,6 +14,8 @@ import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/
 import { streak } from '../logic/streak';
 import { setCounts, workoutOrder } from '../logic/workout';
 import { Icon, PainScale, Sheet } from './bits';
+import { stars } from './Collection';
+import { Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
 import { SyncLine } from './SyncPanel';
@@ -33,7 +37,7 @@ export function Today() {
     const history = historyOf(app);
     const workout = nextWorkout(history);
     return {
-      workout, level: levelFor(totalXp(history)), streak: streak(history, today),
+      workout, streak: streak(history, today),
       doneToday: finishedToday(history, today),
       states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, id, today)),
       rowInstead: exerciseState(history, 'chest-row', today),
@@ -48,7 +52,12 @@ export function Today() {
   const skips = advice?.mode === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
   const name = workoutName(active?.workout ?? view.workout, plan, active?.workoutName);
   const index = useMemo(() => indexOf(historyOf(app)), [app]);
-  const { level, toNext, into } = view.level;
+  const { journey, shown } = useRewards();
+  const { level, toNext, into } = levelFor(journey.xp);
+  const extras = app.settings.extras !== 'off';
+  const special = occasion(today, journey.began);
+  const crate = CRATES.find((c) => !shown.has.has(`crate:${c.n}`));
+  const until = crate ? crate.sessions - journey.sessions : 99;
   const weeks = view.streak.weeks;
 
   const begin = () => {
@@ -56,6 +65,7 @@ export function Today() {
       const other = swap ? painSwap(s.exerciseId, ids) : null;
       return other ? { ...s, replacedBy: other } : s;
     });
+    if (extras && app.settings.surprise) store.saveSettings(surprisePair(shown, journey.sessions));
     store.startWorkout(pain!, skipped);
     void navigator.storage?.persist?.();
     go('workout');
@@ -67,7 +77,8 @@ export function Today() {
         <div className="quiet">{longDate(today)}</div>
         {!wide && (
           <div className="row gap8">
-            <div className="badge">Level {level}</div>
+            {extras ? <a className="badge plain" href="#/collection">Level {level}{stars(level)}{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{special.birthday > 0 && <Hat />}<Lodger today={today} /></a>
+              : <div className="badge">Level {level}</div>}
             <a className="icon-btn" href="#/settings" aria-label="Settings"><Icon name="settings" /></a>
           </div>
         )}
@@ -87,6 +98,10 @@ export function Today() {
         )}
       </div>
       <WeekStrip today={today} />
+      {extras && !active && (shown.waiting.length > 0 ? <a className="crate-hint" href="#/collection">{shown.waiting.length === 1 ? 'A crate is' : `${shown.waiting.length} crates are`} waiting to be opened</a>
+        : until <= 3 && journey.sessions > 0 && <p className="quiet small">A crate in {until} {until === 1 ? 'session' : 'sessions'}</p>)}
+      {extras && special.birthday > 0 && <YearSummary years={special.birthday} />}
+      {extras && special.leapDay && shown.opened.has('crate:6') && <p className="quiet small">Pip Sixpence insists that today does not count. It does.</p>}
 
       {isIosBrowser && !app.settings.installHintHidden && !active && (
         <section className="panel">

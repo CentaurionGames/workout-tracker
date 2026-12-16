@@ -10,11 +10,14 @@ export interface Streak {
   thisWeek: number;
 }
 
+export interface StreakWeek extends Streak { week: number; usedFreeze: boolean }
+
 const SESSIONS_PER_WEEK = 2;
 const WEEKS_PER_FREEZE = 4;
 const MAX_FREEZES = 2;
 
-export function streak(history: History, today: LocalDate): Streak {
+/** Where the streak stood at the end of each week, up to now. */
+export function streakWeeks(history: History, today: LocalDate): StreakWeek[] {
   const index = indexOf(history);
   const finished = new Map<number, number>();
   const rested = new Set<number>();
@@ -24,11 +27,14 @@ export function streak(history: History, today: LocalDate): Streak {
     else if (countsAsFinished(s, index)) finished.set(week, (finished.get(week) ?? 0) + 1);
   }
   const current = weekNumber(today);
+  const all: StreakWeek[] = [];
   let weeks = 0;
   let freezes = 0;
   let towardsFreeze = 0;
   for (let w = Math.min(current, ...finished.keys()); w <= current; w++) {
-    if ((finished.get(w) ?? 0) >= SESSIONS_PER_WEEK) {
+    const thisWeek = finished.get(w) ?? 0;
+    let usedFreeze = false;
+    if (thisWeek >= SESSIONS_PER_WEEK) {
       weeks += 1;
       towardsFreeze += 1;
       if (towardsFreeze === WEEKS_PER_FREEZE) {
@@ -36,12 +42,19 @@ export function streak(history: History, today: LocalDate): Streak {
         freezes = Math.min(MAX_FREEZES, freezes + 1);
       }
     } else if (w === current || weeks === 0 || rested.has(w)) {
-      continue; // Not over yet, nothing to lose, or protected by a rest day.
+      // Not over yet, nothing to lose, or protected by a rest day.
     } else if (freezes > 0) {
       freezes -= 1;
+      usedFreeze = true;
     } else {
       weeks = 0;
     }
+    all.push({ week: w, weeks, freezes, thisWeek, usedFreeze });
   }
-  return { weeks, freezes, thisWeek: finished.get(current) ?? 0 };
+  return all;
+}
+
+export function streak(history: History, today: LocalDate): Streak {
+  const { weeks, freezes, thisWeek } = streakWeeks(history, today).at(-1)!;
+  return { weeks, freezes, thisWeek };
 }

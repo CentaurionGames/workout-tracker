@@ -2,7 +2,7 @@ import { lookup, MUSCLES, type Exercise, type ExerciseId } from '../config/exerc
 import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak } from '../config/plan';
 import { inOrder } from '../logic/sessions';
 import { finishOf } from '../config/finishes';
-import { DEFAULT_SETTINGS, type AppData, type Settings } from './storage';
+import { DEFAULT_SETTINGS, type AppData, type Marks, type Settings } from './storage';
 import { SCHEMA_VERSION, type Adjustment, type LoggedSet, type Session, type SkippedExercise } from './types';
 
 const APP = 'workout-tracker';
@@ -123,6 +123,7 @@ function session(raw: Raw, exercise: Known): Session {
       ...(s.replacedBy === undefined ? {} : { replacedBy: exercise(s.replacedBy) }),
     })),
     status,
+    ...(isRaw(raw.look) ? { look: { theme: word(raw.look.theme, 'dial-blue'), finish: word(raw.look.finish, 'blue') } } : {}),
     ...(status === 'active' ? { live: {
       warmedUp: true, restEndsAt: null, restSeconds: 0,
       current: isRaw(live) && live.current ? exercise(live.current) : null,
@@ -148,6 +149,12 @@ function adjustment(raw: Raw, exercise: Known): Adjustment {
   };
 }
 
+const word = (v: unknown, usual: string): string => (typeof v === 'string' && /^[a-z-]{1,40}$/.test(v) ? v : usual);
+const marks = (v: unknown): Marks => {
+  need(isRaw(v), 'your collection');
+  return Object.fromEntries(Object.entries(v).map(([id, d]) => [id.slice(0, 120), date(d)]));
+};
+
 function settings(raw: unknown): Settings {
   need(isRaw(raw), 'settings');
   const s = { ...DEFAULT_SETTINGS, ...raw } as Settings;
@@ -160,6 +167,11 @@ function settings(raw: unknown): Settings {
       restFrom: num(s.painLimits.restFrom, 'pain limits', 1, 10),
       carryOverFrom: num(s.painLimits.carryOverFrom, 'pain limits', 1, 10),
     },
+    theme: word(s.theme, 'dial-blue'), extras: s.extras === 'quiet' || s.extras === 'off' ? s.extras : 'full', surprise: s.surprise === true,
+    dialSound: word(s.dialSound, 'off'), restScene: word(s.restScene, 'ring'), numberStyle: word(s.numberStyle, 'plain'),
+    title: Array.isArray(s.title) ? s.title.filter((t) => typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 60)) : [],
+    notes: list(s.notes, 'a note').map((n) => ({ text: String(n.text ?? '').slice(0, 2000), date: date(n.date) })),
+    found: marks(s.found), seen: marks(s.seen),
     restSound: s.restSound === true, useLegExtension: s.useLegExtension === true,
     installHintHidden: s.installHintHidden === true, dialFinish: finishOf(s.dialFinish),
     legExtensionChecks: s.legExtensionChecks.map((c) => c === true),

@@ -1,8 +1,12 @@
 import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
-import { DEFAULT_FINISH, type FinishId } from '../config/finishes';
+import { DEFAULT_FINISH } from '../config/finishes';
 import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
-import { adjustmentId, setId, type Adjustment, type LoggedSet, type Session } from './types';
+import { adjustmentId, setId, type Adjustment, type LocalDate, type LoggedSet, type Session } from './types';
+
+/** Things that have happened, and when. Only ever added to, on every device. */
+export type Marks = Record<string, LocalDate>;
+export interface Note { text: string; date: LocalDate }
 
 export interface Settings {
   plan: Plan;
@@ -14,16 +18,43 @@ export interface Settings {
   plateKg: number[];
   installHintHidden: boolean;
   /** Read it with `finishOf`, as another device may have a newer version of the app. */
-  dialFinish: FinishId;
+  dialFinish: string;
+  theme: string;
+  /** quiet: no full-screen moments. off: none of it on show, but still counted. */
+  extras: 'full' | 'quiet' | 'off';
+  /** Picks a different look for each workout. */
+  surprise: boolean;
+  dialSound: string;
+  restScene: string;
+  numberStyle: string;
+  title: string[];
+  /** Notes the owner wrote to themselves, oldest first. */
+  notes: Note[];
+  /** Everything earned that has been shown. It stays earned, even if history is edited. */
+  found: Marks;
+  /** What has been opened, met or read. */
+  seen: Marks;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   plan: DEFAULT_PLAN, painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
   useLegExtension: false, plateKg: [], installHintHidden: false, dialFinish: DEFAULT_FINISH,
+  theme: 'dial-blue', extras: 'full', surprise: false, dialSound: 'off', restScene: 'ring', numberStyle: 'plain', title: [], notes: [], found: {}, seen: {},
 };
 
 /** Each setting is synced by itself, so changing one cannot undo another device's change to a different one. */
-export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg', 'dialFinish'] as const;
+export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg', 'dialFinish',
+  'theme', 'extras', 'surprise', 'dialSound', 'restScene', 'numberStyle', 'title', 'notes', 'found', 'seen'] as const;
+
+/** These are joined together instead of the latest one winning. */
+export const JOINED = ['found', 'seen'] as const;
+/** Everything in either, with the earlier date. */
+export function join(a: Marks = {}, b: Marks = {}): Marks {
+  const all = { ...a };
+  for (const [id, date] of Object.entries(b)) if (!all[id] || date < all[id]) all[id] = date;
+  return all;
+}
+export const keepMarks = (now: Settings, next: Settings): Settings => ({ ...next, found: join(now.found, next.found), seen: join(now.seen, next.seen) });
 
 export interface AppData {
   sessions: Session[];
@@ -260,8 +291,21 @@ export class LocalStorage implements AppStorage {
       let settingsChanged = false;
       await Promise.all(docs.map(async ({ key, value, editedAt }) => {
         const version = ((await tx.objectStore('versions').get(key)) as number | undefined) ?? 0;
-        if (editedAt < version) return;
         const [store, id] = splitKey(key);
+        if (store === 'settings' && JOINED.some((f) => f === id)) {
+          const joined = join(settings[id] as Marks, (value ?? {}) as Marks);
+          if (!same(settings[id], joined)) { settings[id] = joined; settingsChanged = true; }
+          // The account is missing something this device has, so send the joined one back.
+          if (!same(value ?? {}, joined)) {
+            void tx.objectStore('versions').put(Math.max(version, editedAt + 1), key);
+            void tx.objectStore('outbox').put(1, key);
+          } else if (editedAt >= version) {
+            void tx.objectStore('versions').put(editedAt, key);
+            void tx.objectStore('outbox').delete(key);
+          }
+          return;
+        }
+        if (editedAt < version) return;
         if (store === 'settings') {
           if (!same(settings[id], value)) { settings[id] = value; settingsChanged = true; }
         } else {

@@ -1,13 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useRoute, useWide } from './app/hooks';
+import { paint } from './app/look';
+import { fullTheme, journeyOf } from './app/rewards';
 import { store, useApp } from './app/store';
 import { catalogOf } from './config/plan';
 import { Icon } from './ui/bits';
+import { Collection } from './ui/Collection';
 import { Exercises } from './ui/Exercises';
 import { Finish } from './ui/Finish';
 import { History, SessionDetail } from './ui/History';
 import { HistoryTable } from './ui/HistoryTable';
+import { Recap } from './ui/Moments';
 import { ExerciseProgress, Progress } from './ui/Progress';
 import { PlanEditor } from './ui/PlanEditor';
 import { Settings } from './ui/Settings';
@@ -15,12 +19,17 @@ import { Side } from './ui/Side';
 import { Today } from './ui/Today';
 import { Workout } from './ui/Workout';
 
+// For checking how things look while developing. The published app never has it.
+const Preview = import.meta.env.DEV ? lazy(() => import('./ui/Preview')) : null;
 const TABS = [['', 'Today', 'home'], ['progress', 'Progress', 'chart'], ['exercises', 'Exercises', 'dumbbell']] as const;
 const UNDER_PROGRESS = ['history', 'exercise', 'session'];
 
 export function App() {
   const [page = '', id = ''] = useRoute();
-  const { ready, error, sessions, settings } = useApp();
+  const app = useApp();
+  const { ready, error, sessions, settings } = app;
+  // Only the faded theme depends on past workouts.
+  useLayoutEffect(() => paint(fullTheme(settings.theme, app)), [settings.theme, settings.theme === 'yesterday' && sessions]);
   const update = useUpdate();
   const wide = useWide();
   // On a wide screen every session opens in the same table, so that counts as one page.
@@ -33,10 +42,12 @@ export function App() {
     </div>
   );
   if (!ready) return <>{banner}</>;
+  if (Preview && page === 'preview') return <Suspense><Preview what={id} /></Suspense>;
   if (page === 'workout') return <>{banner}<Workout /></>;
   if (page === 'finish') return <Finish key={id} id={id} />;
 
   const busy = sessions.some((s) => s.status === 'active');
+  if (page === '' && !busy && settings.extras !== 'off' && !settings.seen.recap && journeyOf(app).rewards.length > 0) return <>{banner}<Recap /></>;
   return (
     <div className="shell">
       {wide && <Side page={page} />}
@@ -46,6 +57,7 @@ export function App() {
           <div className="banner">Update available <button className="chip" onClick={update.apply}>Update now</button></div>
         )}
         {table ? <HistoryTable id={id} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
+          : page === 'collection' ? <Collection key={id} part={id} />
           : page === 'plan' ? <PlanEditor workoutId={id} />
           : page === 'progress' ? <Progress /> : page === 'history' ? <History />
           : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />

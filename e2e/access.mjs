@@ -21,7 +21,7 @@ async function contrast(page, where) {
     const found = [];
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
-      if (!n.textContent.trim() || el.closest('.sr, option, script, style, [disabled]')) continue;
+      if (!n.textContent.trim() || el.closest('.sr, svg[aria-hidden=true], option, script, style, [disabled]')) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
@@ -153,6 +153,17 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await check('settings');
   await page.locator('summary').click();
   await check('leg extension');
+  await open('');
+  await check('today, first time back');
+  await button('See my collection').click();
+  await check('collection');
+  await button(/^Open/).first().click();
+  await button('Done').waitFor();
+  await page.waitForTimeout(700);
+  await check('opened');
+  await button('Done').click();
+  await open('collection/looks');
+  await check('looks');
   for (const path of ['', 'progress', 'exercise/flat-press', 'exercise/ab-roller', 'history', 'plan', 'plan/A']) { await open(path); await check(path || 'today, a year in'); }
   await button(/^Flat press/).click();
   await check('edit exercise');
@@ -162,6 +173,19 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await check('one session');
   await button('Edit details').click();
   await check('edit details');
+  await page.keyboard.press('Escape');
+  // The same main screens in the only light theme.
+  await open('collection/looks');
+  await button(/^Paper/).click();
+  await button('Save').click();
+  for (const path of ['', 'progress', 'exercise/flat-press', 'history', 'settings', 'collection', 'collection/looks']) { await open(path); await check(`${path || 'today'}, light`); }
+  await open('');
+  await setPain('pain-before', 1);
+  await button('Start workout').click();
+  await button(/Skip warm/).click();
+  await check('workout, light');
+  await button('Finish set 1').click();
+  await check('resting, light');
   await context.close();
 }
 await browser.close();

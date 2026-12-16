@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
-import { DEFAULT_SETTINGS, LocalStorage, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
+import { DEFAULT_SETTINGS, join, keepMarks, LocalStorage, type Marks, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
 import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
 import { painSwap, skipRestForPain } from '../logic/pain';
 import { THIS_DEVICE } from './device';
@@ -75,7 +75,10 @@ export class AppStore {
   }
 
   /** Updates the screen at once, then saves. */
-  private apply(changes: Change[]): void {
+  private apply(wanted: Change[]): void {
+    // Undoing or editing a setting must not take back something earned in the meantime. A restored backup starts afresh.
+    const fresh = wanted.some((c) => 'clear' in c);
+    const changes = wanted.map((c): Change => (!fresh && 'put' in c && c.put === 'settings' ? { ...c, value: keepMarks(this.state.settings, c.value) } : c));
     let { sessions, sets, settings, adjustments } = this.state;
     for (const c of changes) {
       if ('clear' in c) {
@@ -157,6 +160,7 @@ export class AppStore {
       id: newId(), workout, workoutName: workoutName(workout, plan), exercises, specs,
       startedAt: Date.now(), finishedAt: null, localDate: localDate(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, painBefore, skipped, status: 'active', device: THIS_DEVICE,
+      look: { theme: this.state.settings.theme, finish: this.state.settings.dialFinish },
     };
     session.live = {
       warmedUp: false, restEndsAt: null, restSeconds: 0, current: nextExercise(session, null, new SetIndex([], catalogOf(plan))),
@@ -237,6 +241,17 @@ export class AppStore {
   }
 
   private catalog() { return catalogOf(this.state.settings.plan); }
+
+  /** Notes that something has been earned or looked at. Does nothing if it already was. */
+  mark(field: 'found' | 'seen', marks: Marks): void {
+    const now = this.state.settings[field];
+    if (Object.keys(marks).some((id) => !now[id])) {
+      const { undo } = this.state;
+      this.saveSettings({ [field]: join(now, marks) });
+      // Not something the owner did, so the last real change can still be taken back.
+      if (undo) this.set({ undo });
+    }
+  }
 
   saveSettings(patch: Partial<Settings>): void {
     this.apply([{ put: 'settings', value: { ...this.state.settings, ...patch } }]);

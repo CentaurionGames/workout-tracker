@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOnline } from '../app/hooks';
 import type { ExerciseId, Variant } from '../config/exercises';
 import { FOOT_NOTES, howTo } from '../config/howto';
-import { useExercise } from '../app/store';
+import { localDate, store, useExercise } from '../app/store';
+import { exercisesFor } from '../config/plan';
 import { VARIANT_CUE } from '../logic/describe';
 import { Sheet } from './bits';
 
@@ -12,6 +13,12 @@ export function HowToSheet({ id, variant = 'standard', onClose }:
   const online = useOnline();
   const ex = useExercise()(id);
   const { cues, videoId } = howTo(ex);
+  useEffect(() => {
+    store.mark('seen', { [`howto:${id}`]: localDate() });
+    const { plan, useLegExtension, seen } = store.get().settings;
+    const all = plan.workouts.flatMap((w) => exercisesFor(w.id, useLegExtension, plan));
+    if (all.every((x) => seen[`howto:${x}`])) store.mark('found', { 'badge:manual': localDate() });
+  }, [id]);
   return (
     <Sheet title={ex.name} onClose={onClose}>
       <ul className="cues">

@@ -1,28 +1,36 @@
 import { useMemo } from 'react';
 import { useToday } from '../app/hooks';
+import { useRewards } from '../app/rewards';
 import { historyOf, useApp } from '../app/store';
 import { levelFor, xpForLevel } from '../game/levels';
-import { totalXp } from '../game/xp';
+import { occasion } from '../game/show';
 import { streak } from '../logic/streak';
 import { Icon } from './bits';
+import { stars } from './Collection';
+import { Hat, Lodger } from './Extras';
 import { SyncLine } from './SyncPanel';
 
 const LINKS = [['', 'Today', 'home'], ['progress', 'Progress', 'chart'], ['history', 'History', 'list'],
   ['exercises', 'Exercises', 'dumbbell'], ['settings', 'Settings', 'settings']] as const;
-const UNDER: Record<string, string> = { exercise: 'progress', session: 'history', plan: 'settings' };
+const UNDER: Record<string, string> = { exercise: 'progress', session: 'history', plan: 'settings', collection: '-' };
 
 /** The left menu on a tablet or computer. */
 export function Side({ page }: { page: string }) {
   const app = useApp();
   const today = useToday();
+  const { journey, shown } = useRewards();
   const { level, into, toNext, weeks, freezes } = useMemo(() => {
     const history = historyOf(app);
-    return { ...levelFor(totalXp(history)), ...streak(history, today) };
-  }, [app, today]);
+    return { ...levelFor(journey.xp), ...streak(history, today) };
+  }, [app, journey, today]);
+  const on = app.settings.extras !== 'off';
+  const birthday = occasion(today, journey.began).birthday > 0;
   return (
     <div className="side">
       <div className="side-level">
-        <strong>Level {level}</strong>
+        {on ? <a className="plain level-link" href="#/collection"><strong>Level {level}{stars(level)}</strong>{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{birthday && <Hat />}<Lodger today={today} /></a>
+          : <strong>Level {level}</strong>}
+        {on && app.settings.title.length === 2 && <p className="title-now">{app.settings.title.join(' ')}</p>}
         <div className="bar"><div style={{ transform: `scaleX(${into / (xpForLevel(level + 1) - xpForLevel(level))})` }} /></div>
         <p className="quiet">{toNext.toLocaleString('en-GB')} XP to level {level + 1}</p>
         {weeks > 0 && <p className="quiet">{weeks}-week streak{freezes > 0 && <><br />{freezes} {freezes === 1 ? 'freeze' : 'freezes'} saved</>}</p>}
