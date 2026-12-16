@@ -9,7 +9,7 @@ import { shortDate } from '../logic/describe';
 import { Sheet } from './bits';
 
 /** The iPhone share sheet can save to Files. Elsewhere it is an ordinary download. */
-async function saveFile(name: string, contents: string, type: string): Promise<void> {
+export async function saveFile(name: string, contents: string, type: string): Promise<void> {
   const file = new File([contents], name, { type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try {

@@ -68,6 +68,13 @@ export function useWakeLock(): void {
 
 export const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const WIDE = matchMedia('(min-width: 700px)');
+/** Room for the left menu. Matches the breakpoint in styles.css. */
+export const useWide = (): boolean => useSyncExternalStore((cb) => {
+  WIDE.addEventListener('change', cb);
+  return () => WIDE.removeEventListener('change', cb);
+}, () => WIDE.matches);
+
 export function useOnline(): boolean {
   return useSyncExternalStore((cb) => {
     window.addEventListener('online', cb);

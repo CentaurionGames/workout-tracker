@@ -1,15 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { useRoute } from './app/hooks';
+import { useRoute, useWide } from './app/hooks';
 import { store, useApp } from './app/store';
 import { catalogOf } from './config/plan';
 import { Icon } from './ui/bits';
 import { Exercises } from './ui/Exercises';
 import { Finish } from './ui/Finish';
 import { History, SessionDetail } from './ui/History';
+import { HistoryTable } from './ui/HistoryTable';
 import { ExerciseProgress, Progress } from './ui/Progress';
 import { PlanEditor } from './ui/PlanEditor';
 import { Settings } from './ui/Settings';
+import { Side } from './ui/Side';
 import { Today } from './ui/Today';
 import { Workout } from './ui/Workout';
 
@@ -20,7 +22,10 @@ export function App() {
   const [page = '', id = ''] = useRoute();
   const { ready, error, sessions, settings } = useApp();
   const update = useUpdate();
-  useEffect(() => { if (page !== 'settings' || !id) window.scrollTo(0, 0); }, [page, id]);
+  const wide = useWide();
+  // On a wide screen every session opens in the same table, so that counts as one page.
+  const table = wide && (page === 'history' || page === 'session');
+  usePageChange(table ? 'history' : `${page}/${id}`, page === 'settings' && id !== '', ready);
 
   const banner = error && (
     <div className="banner" role="alert">{error}
@@ -33,24 +38,47 @@ export function App() {
 
   const busy = sessions.some((s) => s.status === 'active');
   return (
-    <>
-      {banner}
-      {update.waiting && !busy && (
-        <div className="banner">Update available <button className="chip" onClick={update.apply}>Update now</button></div>
-      )}
-      {page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
-        : page === 'plan' ? <PlanEditor workoutId={id} />
-        : page === 'progress' ? <Progress /> : page === 'history' ? <History />
-        : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />
-        : page === 'session' ? <SessionDetail key={id} id={id} /> : <Today />}
+    <div className="shell">
+      {wide && <Side page={page} />}
+      <div className="content">
+        {banner}
+        {update.waiting && !busy && (
+          <div className="banner">Update available <button className="chip" onClick={update.apply}>Update now</button></div>
+        )}
+        {table ? <HistoryTable id={id} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
+          : page === 'plan' ? <PlanEditor workoutId={id} />
+          : page === 'progress' ? <Progress /> : page === 'history' ? <History />
+          : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />
+          : page === 'session' ? <SessionDetail key={id} id={id} /> : <Today />}
+      </div>
       <UndoBar />
-      <nav className="tabs">
-        {TABS.map(([path, label, icon]) => (
-          <a key={path} href={`#/${path}`} aria-current={(UNDER_PROGRESS.includes(page) ? 'progress' : page) === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
-        ))}
-      </nav>
-    </>
+      {!wide && (
+        <nav className="tabs" aria-label="Main">
+          {TABS.map(([path, label, icon]) => (
+            <a key={path} href={`#/${path}`} aria-current={(UNDER_PROGRESS.includes(page) ? 'progress' : page) === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
+          ))}
+        </nav>
+      )}
+    </div>
   );
+}
+
+/** Starts each page at the top, with its heading read out and the next Tab landing after it. */
+function usePageChange(page: string, keepPlace: boolean, ready: boolean) {
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    const name = page.startsWith('workout') ? 'Workout' : heading?.textContent;
+    document.title = name ? `${name} | Workout tracker` : 'Workout tracker';
+    const first = last.current === null;
+    if (last.current === page) return;
+    last.current = page;
+    if (!keepPlace) window.scrollTo(0, 0);
+    if (first || !heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [page, keepPlace, ready]);
 }
 
 const UNDO_MS = 8000;
@@ -61,6 +89,18 @@ function UndoBar() {
     if (!undo) return;
     const t = setTimeout(store.forgetUndo, UNDO_MS);
     return () => clearTimeout(t);
+  }, [undo]);
+  useEffect(() => {
+    if (!undo) return;
+    // In a text box, Ctrl or Cmd + Z takes back typing first. `data-clean` means there is none.
+    const press = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest('input:not([data-clean="true"]), textarea');
+      if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || typing) return;
+      e.preventDefault();
+      store.takeBack();
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
   }, [undo]);
   return undo && (
     <div className="toast" role="status"><span>{undo.text}</span><button className="chip" onClick={store.takeBack}>Undo</button></div>

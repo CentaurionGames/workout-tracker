@@ -48,10 +48,12 @@ export function LineChart({ points, label, goal, ahead = [], marks = [], ends }:
   };
   const shown = chosen === null ? null : points[chosen];
   // Words for changes close together would overlap, so keep the newest ones that fit.
+  // The same words twice in a row say nothing new.
   let free = Infinity;
+  let newer = '';
   const labelled = new Set([...marks].reverse().filter((m) => {
-    const fits = x(m.at) + 62 <= free;
-    if (fits) free = x(m.at);
+    const fits = x(m.at) + 84 <= free && m.text !== newer;
+    if (fits) [free, newer] = [x(m.at), m.text];
     return fits;
   }));
   return (
@@ -70,7 +72,8 @@ export function LineChart({ points, label, goal, ahead = [], marks = [], ends }:
         {goal && (
           <>
             <line x1="0" x2={width} y1={y(goal.value)} y2={y(goal.value)} className="chart-goal" />
-            <text x="14" y={y(goal.value) - 9} className="chart-goal-text">{goal.text}</text>
+            {/* Makes way for the value being read. */}
+            {!shown && <text x="14" y={y(goal.value) - 9} className="chart-goal-text">{goal.text}</text>}
           </>
         )}
         <g className="chart-data">

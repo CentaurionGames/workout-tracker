@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
+import { DEFAULT_FINISH, type FinishId } from '../config/finishes';
 import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
 import { adjustmentId, setId, type Adjustment, type LoggedSet, type Session } from './types';
@@ -12,15 +13,17 @@ export interface Settings {
   useLegExtension: boolean;
   plateKg: number[];
   installHintHidden: boolean;
+  /** Read it with `finishOf`, as another device may have a newer version of the app. */
+  dialFinish: FinishId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   plan: DEFAULT_PLAN, painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
-  useLegExtension: false, plateKg: [], installHintHidden: false,
+  useLegExtension: false, plateKg: [], installHintHidden: false, dialFinish: DEFAULT_FINISH,
 };
 
 /** Each setting is synced by itself, so changing one cannot undo another device's change to a different one. */
-export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg'] as const;
+export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg', 'dialFinish'] as const;
 
 export interface AppData {
   sessions: Session[];

@@ -1,6 +1,7 @@
 import { lookup, MUSCLES, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak } from '../config/plan';
 import { inOrder } from '../logic/sessions';
+import { finishOf } from '../config/finishes';
 import { DEFAULT_SETTINGS, type AppData, type Settings } from './storage';
 import { SCHEMA_VERSION, type Adjustment, type LoggedSet, type Session, type SkippedExercise } from './types';
 
@@ -160,7 +161,7 @@ function settings(raw: unknown): Settings {
       carryOverFrom: num(s.painLimits.carryOverFrom, 'pain limits', 1, 10),
     },
     restSound: s.restSound === true, useLegExtension: s.useLegExtension === true,
-    installHintHidden: s.installHintHidden === true,
+    installHintHidden: s.installHintHidden === true, dialFinish: finishOf(s.dialFinish),
     legExtensionChecks: s.legExtensionChecks.map((c) => c === true),
     plateKg: s.plateKg.map((kg) => num(kg, 'a plate', 0, 100)),
   };

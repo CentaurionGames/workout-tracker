@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { go, useToday } from '../app/hooks';
 import { historyOf, store, useApp, useExercise } from '../app/store';
-import type { ExerciseId } from '../config/exercises';
+import type { Exercise, ExerciseId, Variant } from '../config/exercises';
 import { catalogOf, shortName, workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { xpBySession } from '../game/xp';
@@ -12,10 +12,10 @@ import { Icon, Sheet } from './bits';
 
 const PAGE = 40;
 
-export function History() {
+/** Past sessions, newest first, with the filters for them. Shared by the phone list and the table. */
+export function useSessionList() {
   const app = useApp();
   const { plan } = app.settings;
-  const exerciseOf = useExercise();
   const [workout, setWorkout] = useState('');
   const [exercise, setExercise] = useState<ExerciseId | ''>('');
   const [from, setFrom] = useState('');
@@ -32,8 +32,33 @@ export function History() {
   const names = new Map([...plan.workouts.map((w) => w.id), ...past.filter((s) => s.status !== 'rest').map((s) => s.workout)]
     .map((w) => [w, workoutName(w, plan, past.find((s) => s.workout === w)?.workoutName)]));
   const filtered = Boolean(workout || exercise || from || to);
-  const shown = found.slice(0, count);
 
+  const filters = (
+    <>
+      <div className="filters">
+        <label>Workout<select value={workout} onChange={(e) => setWorkout(e.target.value)}>
+          <option value="">All</option>
+          {[...names].map(([id, name]) => <option key={id} value={id}>{shortName(name)}</option>)}</select></label>
+        <label>Exercise<select value={exercise} onChange={(e) => setExercise(e.target.value as ExerciseId | '')}>
+          <option value="">All</option>
+          {Object.values(catalogOf(plan)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+        <label>From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <div className="row small found">
+        <span className="quiet" role="status">{found.length} {found.length === 1 ? 'session' : 'sessions'}</span>
+        {filtered && <button className="text-link small" onClick={() => { setWorkout(''); setExercise(''); setFrom(''); setTo(''); }}>Clear filters</button>}
+      </div>
+    </>
+  );
+  const older = found.length > count && <button className="btn" onClick={() => setCount(count + PAGE)}>Show older</button>;
+  return { past, found, shown: found.slice(0, count), index, xp, exercise, filters, older };
+}
+
+export function History() {
+  const { plan } = useApp().settings;
+  const exerciseOf = useExercise();
+  const { past, shown, index, xp, exercise, filters, older } = useSessionList();
   return (
     <main className="page">
       <header className="row">
@@ -42,20 +67,7 @@ export function History() {
       </header>
       {past.length === 0 ? <p className="quiet">Every workout you finish will be listed here.</p> : (
         <>
-          <div className="filters">
-            <label>Workout<select value={workout} onChange={(e) => setWorkout(e.target.value)}>
-              <option value="">All</option>
-              {[...names].map(([id, name]) => <option key={id} value={id}>{shortName(name)}</option>)}</select></label>
-            <label>Exercise<select value={exercise} onChange={(e) => setExercise(e.target.value as ExerciseId | '')}>
-              <option value="">All</option>
-              {Object.values(catalogOf(plan)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
-            <label>From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-          </div>
-          <div className="row small">
-            <span className="quiet" role="status">{found.length} {found.length === 1 ? 'session' : 'sessions'}</span>
-            {filtered && <button className="text-link small" onClick={() => { setWorkout(''); setExercise(''); setFrom(''); setTo(''); }}>Clear filters</button>}
-          </div>
+          {filters}
           <ul className="rows">
             {shown.map((s, i) => {
               const month = monthName(s.localDate);
@@ -76,7 +88,7 @@ export function History() {
               );
             })}
           </ul>
-          {found.length > count && <button className="btn" onClick={() => setCount(count + PAGE)}>Show older</button>}
+          {older}
         </>
       )}
     </main>
@@ -118,7 +130,7 @@ export function SessionDetail({ id }: { id: string }) {
             const same = sets.every((s) => s.weightKg === sets[0]!.weightKg);
             return (
               <div key={x}>
-                <div className="row baseline"><a className="plain" href={`#/exercise/${x}`}><strong>{ex.name}</strong></a>
+                <div className="row baseline"><a className="plain tall" href={`#/exercise/${x}`}><strong>{ex.name}</strong></a>
                   <span className="soft small">{sets.length === 0 ? (skip?.reason === 'pain' ? 'Off for pain' : skip ? 'Skipped' : 'Not done')
                     : same ? weightText(ex, sets[0]!.weightKg) : 'Mixed weights'}</span></div>
                 <div className="pills edit">
@@ -147,35 +159,45 @@ export function SessionDetail({ id }: { id: string }) {
   );
 }
 
-function EditSet({ session, exerciseId, n, set, near, onClose }: {
+export interface Choice { kg: number; variant: Variant }
+
+/** Every weight or version an exercise can be logged at, including the one already there. */
+export function choicesFor(ex: Exercise, plateKg: readonly number[], was: Choice): { choices: Choice[]; at: number } {
+  const choices: Choice[] = ladderFor(ex, plateKg).map(({ kg, variant }) => ({ kg, variant }));
+  const find = () => choices.findIndex((r) => r.kg === was.kg && r.variant === was.variant);
+  if (find() < 0) choices.unshift(was);
+  return { choices, at: find() };
+}
+export const choiceText = (ex: Exercise, { kg, variant }: Choice): string =>
+  ex.ladder === 'variant' ? (variant === 'standard' ? 'Usual' : 'Harder') : weightText(ex, kg) + (variant === 'standard' ? '' : ', slow lower');
+
+/** A set added to, or changed in, a past session. */
+export const pastSet = (session: Session, ex: Exercise, n: number, { kg, variant }: Choice, reps: number, set?: LoggedSet): LoggedSet => ({
+  sessionId: session.id, exerciseId: ex.id, n, targetReps: ex.lo, suggestedKg: kg, loggedAt: session.startedAt,
+  ...set, weightKg: kg, variant, reps, localDate: session.localDate, updatedAt: Date.now(),
+});
+
+export function EditSet({ session, exerciseId, n, set, near, onClose }: {
   session: Session; exerciseId: ExerciseId; n: number; set?: LoggedSet; near?: LoggedSet; onClose: () => void;
 }) {
   const app = useApp();
   const { settings } = app;
   const ex = indexOf(historyOf(app)).def(session, exerciseId);
   const from = set ?? near;
-  const rungs = ladderFor(ex, settings.plateKg).map((r) => ({ kg: r.kg, variant: r.variant }));
-  const was = { kg: from?.weightKg ?? ex.startKg, variant: from?.variant ?? 'standard' as const };
-  if (!rungs.some((r) => r.kg === was.kg && r.variant === was.variant)) rungs.unshift(was);
-  const [rung, setRung] = useState(() => rungs.findIndex((r) => r.kg === was.kg && r.variant === was.variant));
+  const { choices, at } = choicesFor(ex, settings.plateKg, { kg: from?.weightKg ?? ex.startKg, variant: from?.variant ?? 'standard' });
+  const [choice, setChoice] = useState(at);
   const [reps, setReps] = useState(from?.reps ?? ex.lo);
-  const { kg, variant } = rungs[rung]!;
+  const { variant } = choices[choice]!;
   const save = () => {
-    const now = Date.now();
-    const value: LoggedSet = {
-      sessionId: session.id, exerciseId, n, targetReps: ex.lo, suggestedKg: kg, loggedAt: session.startedAt,
-      ...set, weightKg: kg, variant, reps, localDate: session.localDate, updatedAt: now,
-    };
-    store.edit(set ? 'Set changed' : 'Set added', [{ put: 'set', value }]);
+    store.edit(set ? 'Set changed' : 'Set added', [{ put: 'set', value: pastSet(session, ex, n, choices[choice]!, reps, set) }]);
     onClose();
   };
   return (
     <Sheet title={`${ex.name}, set ${n}`} onClose={onClose}>
-      {rungs.length > 1 && (
+      {choices.length > 1 && (
         <label className="row setting"><span>{ex.ladder === 'variant' ? 'Version' : 'Weight'}</span>
-          <select value={rung} onChange={(e) => setRung(Number(e.target.value))}>
-            {rungs.map((r, i) => <option key={i} value={i}>{ex.ladder === 'variant' ? (r.variant === 'standard' ? 'Usual' : 'Harder')
-              : weightText(ex, r.kg) + (r.variant === 'standard' ? '' : ', slow lower')}</option>)}
+          <select value={choice} onChange={(e) => setChoice(Number(e.target.value))}>
+            {choices.map((c, i) => <option key={i} value={i}>{choiceText(ex, c)}</option>)}
           </select></label>
       )}
       {variant !== 'standard' && <p className="quiet">{VARIANT_CUE[variant]}</p>}
@@ -190,7 +212,7 @@ function EditSet({ session, exerciseId, n, set, near, onClose }: {
   );
 }
 
-function EditDetails({ session, onClose }: { session: Session; onClose: () => void }) {
+export function EditDetails({ session, onClose }: { session: Session; onClose: () => void }) {
   const { sets } = useApp();
   const today = useToday();
   const [date, setDate] = useState(session.localDate);

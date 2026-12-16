@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import type { FinishId } from '../config/finishes';
 
 const STEP = 24; // Degrees between settings.
 const GIVE = 8; // How far the dial can be pulled past either end.
@@ -11,10 +12,11 @@ interface Props {
   locked: boolean;
   /** 0 to 1 while resting. */
   rest: number | null;
+  finish: FinishId;
   children: ReactNode;
 }
 
-export function Dial({ weights, kg, onChange, locked, rest, children }: Props) {
+export function Dial({ weights, kg, onChange, locked, rest, finish, children }: Props) {
   const ring = useRef<HTMLDivElement>(null);
   const turn = useRef<{ from: number; degrees: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -57,7 +59,7 @@ export function Dial({ weights, kg, onChange, locked, rest, children }: Props) {
 
   const resting = rest !== null;
   return (
-    <div className={`dial${locked ? ' locked' : ''}${resting ? ' resting' : ''}${dragging ? ' dragging' : ''}`}
+    <div className={`dial${locked ? ' locked' : ''}${resting ? ' resting' : ''}${dragging ? ' dragging' : ''}`} data-finish={finish}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div className="dial-pill" aria-hidden="true" />
       <div ref={ring} className="dial-ring" aria-hidden="true"

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { go, useToday } from '../app/hooks';
+import { Fragment, useMemo, useState } from 'react';
+import { go, useToday, useWide } from '../app/hooks';
 import { historyOf, store, useApp } from '../app/store';
 import type { ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor } from '../config/plan';
@@ -14,6 +14,7 @@ import { LineChart, WeekBars } from './Chart';
 
 export function Progress() {
   const app = useApp();
+  const wide = useWide();
   const today = useToday();
   const { states, weeks } = useMemo(() => {
     const history = historyOf(app);
@@ -28,7 +29,7 @@ export function Progress() {
   }, [app, today]);
   const started = states.some((s) => s.entries.length > 0);
   return (
-    <main className="page">
+    <main className="page overview">
       <h1>Progress</h1>
       {!started && (
         <section className="panel">
@@ -40,7 +41,7 @@ export function Progress() {
         <section className="panel stack">
           <h2>Sessions a week</h2>
           <WeekBars weeks={weeks} />
-          <button className="btn" onClick={() => go('history')}>See full history</button>
+          {!wide && <button className="btn" onClick={() => go('history')}>See full history</button>}
         </section>
       )}
       <ul className="list panel">
@@ -64,6 +65,7 @@ const repsList = (e: Entry) => e.sets.map((s) => s.reps).join(', ');
 export function ExerciseProgress({ id }: { id: ExerciseId }) {
   const app = useApp();
   const today = useToday();
+  const wide = useWide();
   const [changing, setChanging] = useState(false);
   const [all, setAll] = useState(false);
   const state = useMemo(() => exerciseState(historyOf(app), id, today), [app, id, today]);
@@ -89,6 +91,85 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
       ? [{ at: i, text: before.kg !== entry.kg ? weightText(ex, entry.kg) : 'Harder' }] : [];
   });
 
+  const charted = latest && ex.ladder !== 'fixed';
+  const parts = {
+    chart: charted && (
+      <LineChart
+        label={`Total reps at ${weightText(ex, state.kg)}: ${run.map(totalReps).join(', ')}, with ${goal} needed`}
+        points={run.map((e) => ({ value: totalReps(e), title: `${shortDate(e.localDate, today)}: ${repsList(e)}`, detail: `${totalReps(e)} reps` }))}
+        goal={{ value: goal, text: `${goal} reps, two sessions in a row` }} ahead={ahead}
+        ends={ahead.length ? [shortDate(run[0]!.localDate, today), shortDate(latest.localDate, today), 'Estimate']
+          : [shortDate(run[0]!.localDate, today), run.length > 1 ? shortDate(latest.localDate, today) : '']} />
+    ),
+    tiles: charted && (
+      <div className="tiles">
+        <div className="panel"><strong>{totalReps(latest)}</strong><span>of {goal} reps</span></div>
+        <div className="panel"><strong>{averageText(run)}</strong><span>a session</span></div>
+        <div className="panel"><strong>{suggestion.target}s</strong><span>next target</span></div>
+      </div>
+    ),
+    next: (
+      <section className="panel stack">
+        <div>
+          <h2>Next time</h2>
+          <p>{planText(ex, suggestion)}</p>
+          <p className="quiet">
+            {suggestion.reason === 'owner' ? 'Your choice.' : reasonText(state)}
+            {suggestion.variant !== 'standard' && ` ${VARIANT_CUE[suggestion.variant]}`}
+          </p>
+        </div>
+        {ex.ladder !== 'fixed' && <button className="btn" onClick={() => setChanging(true)}>Change next time</button>}
+      </section>
+    ),
+    allTime: long.points.length > 1 && ex.ladder !== 'fixed' && (
+      <section className="stack gap10">
+        <div><h2>All time</h2><p className="quiet small">{long.measure === 'strength'
+          ? 'Strength estimate from your best set, in kg. It stays comparable when the weight changes.' : 'Reps in your best set'}</p></div>
+        <LineChart marks={changes}
+          label={`${long.measure === 'strength' ? 'Strength estimate' : 'Best set'} from ${long.points[0]!.value.toFixed(1)} to ${long.points.at(-1)!.value.toFixed(1)}`}
+          points={long.points.map(({ entry, value }) => ({
+            value, title: `${shortDate(entry.localDate, today)}: ${weightText(ex, entry.kg)}, ${repsList(entry)}`,
+            detail: long.measure === 'strength' ? `${value.toFixed(1)} kg estimate` : `${value} reps`,
+          }))}
+          ends={[shortDate(long.points[0]!.entry.localDate, today), shortDate(long.points.at(-1)!.entry.localDate, today)]} />
+      </section>
+    ),
+    bests: bests.length > 0 && (
+      <section>
+        <h2>Personal bests</h2>
+        <ul className="rows">
+          {bests.slice(0, all ? undefined : 4).map((b) => (
+            <li key={b.label}><span>{b.label}</span><strong>{b.value}</strong><span className="quiet">{shortDate(b.date, today)}</span></li>
+          ))}
+        </ul>
+      </section>
+    ),
+    sessions: entries.length > 0 && (
+      <section>
+        <div className="row baseline"><h2>Every session</h2><span className="quiet small">Since {shortDate(entries[0]!.localDate, today)}</span></div>
+        <ul className="rows">
+          {newestFirst.slice(0, all ? undefined : 12).map((e, i) => {
+            const older = newestFirst[i + 1];
+            const changed = older && (older.kg !== e.kg || older.variant !== e.variant);
+            return (
+              <li key={e.sessionId} className={changed ? 'changed' : ''}>
+                <a href={`#/session/${e.sessionId}`}>
+                  <span className="soft">{shortDate(e.localDate, today)}</span>
+                  <strong>{repsList(e)}</strong>
+                  <span className="quiet">{totalReps(e)} reps</span>
+                </a>
+                {changed && <div className="change-note">{older.kg !== e.kg ? `${weightText(ex, older.kg)} to ${weightText(ex, e.kg)}`
+                  : e.variant === 'standard' ? 'Back to the usual version' : 'Harder version'}</div>}
+              </li>
+            );
+          })}
+        </ul>
+        {!all && (newestFirst.length > 12 || bests.length > 4) && <button className="text-link" onClick={() => setAll(true)}>Show all</button>}
+      </section>
+    ),
+  };
+  const show = (...names: (keyof typeof parts)[]) => names.map((n) => <Fragment key={n}>{parts[n]}</Fragment>);
+
   return (
     <main className="page">
       <header className="row">
@@ -101,82 +182,12 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
         <p className="soft sub">{estimateText(state)}</p>
       </div>
 
-      {latest && ex.ladder !== 'fixed' && (
-        <>
-          <LineChart
-            label={`Total reps at ${weightText(ex, state.kg)}: ${run.map(totalReps).join(', ')}, with ${goal} needed`}
-            points={run.map((e) => ({ value: totalReps(e), title: `${shortDate(e.localDate, today)}: ${repsList(e)}`, detail: `${totalReps(e)} reps` }))}
-            goal={{ value: goal, text: `${goal} reps, two sessions in a row` }} ahead={ahead}
-            ends={ahead.length ? [shortDate(run[0]!.localDate, today), shortDate(latest.localDate, today), 'Estimate']
-              : [shortDate(run[0]!.localDate, today), run.length > 1 ? shortDate(latest.localDate, today) : '']} />
-          <div className="tiles">
-            <div className="panel"><strong>{totalReps(latest)}</strong><span>of {goal} reps</span></div>
-            <div className="panel"><strong>{averageText(run)}</strong><span>a session</span></div>
-            <div className="panel"><strong>{suggestion.target}s</strong><span>next target</span></div>
-          </div>
-        </>
-      )}
-
-      <section className="panel stack">
-        <div>
-          <h2>Next time</h2>
-          <p>{planText(ex, suggestion)}</p>
-          <p className="quiet">
-            {suggestion.reason === 'owner' ? 'Your choice.' : reasonText(state)}
-            {suggestion.variant !== 'standard' && ` ${VARIANT_CUE[suggestion.variant]}`}
-          </p>
+      {wide ? (
+        <div className="cols">
+          <div className="stack">{show('chart', 'allTime', 'sessions')}</div>
+          <div className="stack">{show('tiles', 'next', 'bests')}</div>
         </div>
-        {ex.ladder !== 'fixed' && <button className="btn" onClick={() => setChanging(true)}>Change next time</button>}
-      </section>
-
-      {long.points.length > 1 && ex.ladder !== 'fixed' && (
-        <section className="stack gap10">
-          <div><h2>All time</h2><p className="quiet small">{long.measure === 'strength'
-            ? 'Strength estimate from your best set, in kg. It stays comparable when the weight changes.' : 'Reps in your best set'}</p></div>
-          <LineChart marks={changes}
-            label={`${long.measure === 'strength' ? 'Strength estimate' : 'Best set'} from ${long.points[0]!.value.toFixed(1)} to ${long.points.at(-1)!.value.toFixed(1)}`}
-            points={long.points.map(({ entry, value }) => ({
-              value, title: `${shortDate(entry.localDate, today)}: ${weightText(ex, entry.kg)}, ${repsList(entry)}`,
-              detail: long.measure === 'strength' ? `${value.toFixed(1)} kg estimate` : `${value} reps`,
-            }))}
-            ends={[shortDate(long.points[0]!.entry.localDate, today), shortDate(long.points.at(-1)!.entry.localDate, today)]} />
-        </section>
-      )}
-
-      {bests.length > 0 && (
-        <section>
-          <h2>Personal bests</h2>
-          <ul className="rows">
-            {bests.slice(0, all ? undefined : 4).map((b) => (
-              <li key={b.label}><span>{b.label}</span><strong>{b.value}</strong><span className="quiet">{shortDate(b.date, today)}</span></li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {entries.length > 0 && (
-        <section>
-          <div className="row baseline"><h2>Every session</h2><span className="quiet small">Since {shortDate(entries[0]!.localDate, today)}</span></div>
-          <ul className="rows">
-            {newestFirst.slice(0, all ? undefined : 12).map((e, i) => {
-              const older = newestFirst[i + 1];
-              const changed = older && (older.kg !== e.kg || older.variant !== e.variant);
-              return (
-                <li key={e.sessionId} className={changed ? 'changed' : ''}>
-                  <a href={`#/session/${e.sessionId}`}>
-                    <span className="soft">{shortDate(e.localDate, today)}</span>
-                    <strong>{repsList(e)}</strong>
-                    <span className="quiet">{totalReps(e)} reps</span>
-                  </a>
-                  {changed && <div className="change-note">{older.kg !== e.kg ? `${weightText(ex, older.kg)} to ${weightText(ex, e.kg)}`
-                    : e.variant === 'standard' ? 'Back to the usual version' : 'Harder version'}</div>}
-                </li>
-              );
-            })}
-          </ul>
-          {!all && (newestFirst.length > 12 || bests.length > 4) && <button className="text-link" onClick={() => setAll(true)}>Show all</button>}
-        </section>
-      )}
+      ) : show('chart', 'tiles', 'next', 'allTime', 'bests', 'sessions')}
       {changing && <ChangeNext state={state} onClose={() => setChanging(false)} />}
     </main>
   );

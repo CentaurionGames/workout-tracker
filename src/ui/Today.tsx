@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { go, useToday } from '../app/hooks';
+import { go, useToday, useWide } from '../app/hooks';
 import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
@@ -10,7 +10,7 @@ import { needsMorningCheck, painPlan, painSkips, painSwap } from '../logic/pain'
 import { exerciseState } from '../logic/progression';
 import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/sessions';
 import { streak } from '../logic/streak';
-import { setCounts } from '../logic/workout';
+import { setCounts, workoutOrder } from '../logic/workout';
 import { Icon, PainScale, Sheet } from './bits';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
@@ -23,6 +23,7 @@ export function Today() {
   const { plan } = app.settings;
   const exercise = useExercise();
   const today = useToday();
+  const wide = useWide();
   const [pain, setPain] = useState<number | null>(null);
   const [swap, setSwap] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -46,6 +47,7 @@ export function Today() {
   const ids = view.states.map((s) => s.exerciseId);
   const skips = advice?.mode === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
   const name = workoutName(active?.workout ?? view.workout, plan, active?.workoutName);
+  const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const { level, toNext, into } = view.level;
   const weeks = view.streak.weeks;
 
@@ -63,22 +65,26 @@ export function Today() {
     <main className="page today">
       <header className="row">
         <div className="quiet">{longDate(today)}</div>
-        <div className="row gap8">
-          <div className="badge">Level {level}</div>
-          <a className="icon-btn" href="#/settings" aria-label="Settings"><Icon name="settings" /></a>
-        </div>
+        {!wide && (
+          <div className="row gap8">
+            <div className="badge">Level {level}</div>
+            <a className="icon-btn" href="#/settings" aria-label="Settings"><Icon name="settings" /></a>
+          </div>
+        )}
       </header>
       <div>
         <h1 className={name.length > 11 ? 'big long' : 'big'}>{name}</h1>
         <div className="quiet sub">
           {view.doneToday && !active ? `Done for today. Next one is ${weekdayName(nextPlannedDay(today, plan.days))}`
             : `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}, about ${minutesFor(ids.map(exercise))} min`}
-          {weeks > 0 && `. ${weeks}-week streak`}
+          {weeks > 0 && !wide && `. ${weeks}-week streak`}
         </div>
-        <div className="row gap12 xp-row">
-          <div className="bar"><div style={{ transform: `scaleX(${into / (xpForLevel(level + 1) - xpForLevel(level))})` }} /></div>
-          <div className="small">{toNext.toLocaleString('en-GB')} XP to level {level + 1}</div>
-        </div>
+        {!wide && (
+          <div className="row gap12 xp-row">
+            <div className="bar"><div style={{ transform: `scaleX(${into / (xpForLevel(level + 1) - xpForLevel(level))})` }} /></div>
+            <div className="small">{toNext.toLocaleString('en-GB')} XP to level {level + 1}</div>
+          </div>
+        )}
       </div>
       <WeekStrip today={today} />
 
@@ -127,7 +133,7 @@ export function Today() {
             </p>
           </section>
           {advice?.mode !== 'rest' && (
-            <ul className="plan">
+            <ul className="plan" aria-label="Exercises">
               {view.states.map((s, i) => {
                 const off = skips.some((k) => k.exerciseId === s.exerciseId);
                 const other = off ? painSwap(s.exerciseId, ids) : null;
@@ -149,8 +155,21 @@ export function Today() {
               </button>}
         </>
       )}
+      {wide && active && (
+        <ul className="plan" aria-label="Sets so far">
+          {workoutOrder(active).map((id) => (
+            <li key={id}><span>{index.def(active, id).name}</span>
+              <span className="soft">{index.get(active, id).length} of {index.def(active, id).sets} sets</span></li>
+          ))}
+        </ul>
+      )}
+      {wide && !active && (morning || rested) && (
+        <ul className="plan" aria-label={`Exercises in ${name}`}>
+          {view.states.map((s) => <li key={s.exerciseId}><span>{s.ex.name}</span><span className="soft">{planText(s.ex, s.suggestion)}</span></li>)}
+        </ul>
+      )}
       <PainHelp />
-      <SyncLine />
+      {!wide && <SyncLine />}
 
       {asking && (
         <Sheet title="Train again today?" onClose={() => setAsking(false)}>
@@ -166,7 +185,7 @@ export function Today() {
 
   function countText(id: string): string {
     const session = app.sessions.find((s) => s.id === id)!;
-    const { logged, planned } = setCounts(session, indexOf(historyOf(app)));
+    const { logged, planned } = setCounts(session, index);
     return `${logged} of ${planned} sets logged.`;
   }
 }

@@ -4,6 +4,7 @@ import { playRestOver, prepareSound } from '../app/sound';
 import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import type { ExerciseId, Variant } from '../config/exercises';
+import { finishOf } from '../config/finishes';
 import { workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
@@ -194,7 +195,7 @@ function ActiveWorkout({ session }: { session: Session }) {
       </div>
 
       <div className="dial-area">
-        <Dial weights={weights} kg={numbers.kg} onChange={chooseKg} locked={fixed || resting}
+        <Dial weights={weights} kg={numbers.kg} onChange={chooseKg} locked={fixed || resting} finish={finishOf(app.settings.dialFinish)}
           rest={resting ? left / Math.max(live.restSeconds, left) : null}>
           {resting
             ? <><div className="dial-n time" role="timer">{clock(left)}</div><div className="quiet">Sit and rest</div></>
@@ -206,7 +207,7 @@ function ActiveWorkout({ session }: { session: Session }) {
             <button className="round right" aria-label="Heavier" onClick={() => turn(1)}><Icon name="plus" size={26} /></button>
           </>
         )}
-        <div className="sr" aria-live="polite">{numbers.kg ? `${numbers.kg} kg` : 'Bodyweight'}, {numbers.reps} reps</div>
+        <div className="sr" aria-live="polite">{resting ? 'Resting. ' : n === null ? '' : `Set ${n}. `}{numbers.kg ? `${numbers.kg} kg` : 'Bodyweight'}, {numbers.reps} reps</div>
       </div>
 
       <div className="row">
@@ -237,6 +238,11 @@ function ActiveWorkout({ session }: { session: Session }) {
           {edited ? `Save set ${n}` : n === null ? 'Next exercise' : `Finish set ${n}`}
         </button>
       )}
+      <p className="keys quiet small">
+        <span><kbd>↑</kbd><kbd>↓</kbd> reps</span>
+        {!fixed && !resting && <span><kbd>Shift</kbd><kbd>↑</kbd><kbd>↓</kbd> weight</span>}
+        <span><kbd>Enter</kbd> {resting ? "I'm ready" : edited ? 'save set' : n === null ? 'next exercise' : 'finish set'}</span>
+      </p>
       <PainHelp session={session} />
       {sheets}
     </main>
@@ -253,14 +259,21 @@ function Keys({ active, onReps, onWeight, onEnter }:
   useEffect(() => {
     if (!active) return;
     const press = (e: KeyboardEvent) => {
+      // Those are the browser's own shortcuts, such as Alt + Left for back.
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
       if (by) {
         e.preventDefault();
         (e.shiftKey ? onWeight : onReps)(by);
       } else if (e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement).closest('button, a')) onEnter();
     };
+    // A button keeps the focus after a mouse click, and Enter would then press it again instead of finishing the set.
+    const click = (e: MouseEvent) => {
+      if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+    };
     window.addEventListener('keydown', press);
-    return () => window.removeEventListener('keydown', press);
+    window.addEventListener('click', click);
+    return () => { window.removeEventListener('keydown', press); window.removeEventListener('click', click); };
   });
   return null;
 }

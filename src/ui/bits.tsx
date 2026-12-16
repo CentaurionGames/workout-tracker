@@ -32,7 +32,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const close = () => {
     if (closing) return;
     setClosing(true);
-    ref.current!.style.transform = 'translateY(105%)';
+    ref.current!.style.transform = '';
     setTimeout(onClose, reducedMotion() ? 0 : CLOSE_MS - 60);
   };
   const down = (e: PointerEvent<HTMLElement>) => {

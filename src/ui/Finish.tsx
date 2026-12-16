@@ -55,7 +55,7 @@ export function Finish({ id }: { id: string }) {
       <div>{longDate(session.localDate)}</div>
       <div>
         <div className="finish-xp">+{Math.round(xp.total * part)}</div>
-        <div className="finish-for">XP for {xp.finished ? 'finishing' : 'the work you did in'} {workoutName(session.workout, plan, session.workoutName)}</div>
+        <h1 className="finish-for">XP for {xp.finished ? 'finishing' : 'the work you did in'} {workoutName(session.workout, plan, session.workoutName)}</h1>
         <div className="row finish-level">
           <strong className={climbed ? 'climbed' : ''}><span key={level} className="rolling">Level {level}</span>{climbed && ' reached'}</strong>
           <span>{toNext.toLocaleString('en-GB')} XP to level {level + 1}</span>
