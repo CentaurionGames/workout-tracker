@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useSecondsLeft, useToday, useWakeLock } from '../app/hooks';
 import { playRestOver, prepareSound } from '../app/sound';
+import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import type { ExerciseId, Variant } from '../config/exercises';
 import { workoutName } from '../config/plan';
@@ -20,7 +21,9 @@ const UNDO_MS = 7000;
 
 export function Workout() {
   const { sessions } = useApp();
-  const session = sessions.find((s) => s.status === 'active');
+  const active = activeSession(sessions);
+  // Continued on another device, so leave it to that one.
+  const session = active && !isElsewhere(active) ? active : undefined;
   useEffect(() => { if (!session) go('', true); }, [session]);
   return session ? <ActiveWorkout session={session} /> : null;
 }

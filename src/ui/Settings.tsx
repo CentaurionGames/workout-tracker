@@ -4,6 +4,7 @@ import { LEG_EXTENSION_CHECKLIST } from '../config/exercises';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
 import { Icon } from './bits';
 import { DataPanel } from './DataPanel';
+import { SyncPanel } from './SyncPanel';
 
 export function Settings({ section }: { section?: string }) {
   const { settings } = useApp();
@@ -47,6 +48,7 @@ export function Settings({ section }: { section?: string }) {
 
       <LegExtension />
 
+      <SyncPanel />
       <DataPanel />
     </main>
   );

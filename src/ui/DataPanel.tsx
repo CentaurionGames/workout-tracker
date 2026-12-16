@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useAccount } from '../app/account';
 import { useToday } from '../app/hooks';
 import { everything, historyOf, store, useApp } from '../app/store';
 import { readBackup, toBackup, toCsv, type BackupPreview } from '../data/backup';
@@ -29,6 +30,7 @@ const BIGGEST_BACKUP = 50_000_000;
 
 export function DataPanel() {
   const app = useApp();
+  const { phase } = useAccount();
   const today = useToday();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
@@ -48,7 +50,9 @@ export function DataPanel() {
   };
   return (
     <section className="panel stack" id="data">
-      <div><h2>Your data</h2><p className="quiet">{app.error ?? 'Saved on this device only, for now. Save a backup now and then, and keep it somewhere else.'}</p></div>
+      <div><h2>Your data</h2><p className="quiet">{app.error ?? (phase === 'on'
+        ? 'Saved on this device and in your account. An extra backup now and then is still a good idea.'
+        : 'Saved on this device only, for now. Save a backup now and then, and keep it somewhere else.')}</p></div>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-backup-${today}.json`, toBackup(app), 'application/json')}>Save a backup</button>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
       <button className="btn" disabled={busy} onClick={() => input.current!.click()}>Restore a backup</button>
@@ -65,7 +69,7 @@ export function DataPanel() {
             <li><span>Level</span><strong>{levelFor(totalXp(historyOf(preview.data))).level}</strong></li>
           </ul>
           <p>{empty ? 'Nothing is logged on this device yet, so nothing will be lost.'
-            : `This replaces the ${app.sessions.length} ${app.sessions.length === 1 ? 'session' : 'sessions'} on this device now. Save a backup of those first if you want to keep them.`}</p>
+            : `This replaces the ${app.sessions.length} ${app.sessions.length === 1 ? 'session' : 'sessions'} on this device${phase === 'on' ? ', and on every device you sync with,' : ''} now. Save a backup of those first if you want to keep them.`}</p>
           <button className="btn primary" onClick={() => { store.edit('Backup restored', everything(preview.data)); setPreview(null); }}>
             {empty ? 'Restore' : 'Replace and restore'}</button>
         </Sheet>

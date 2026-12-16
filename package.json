@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
+    "test:emulator": "vitest run --dir emulator",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -24,6 +26,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "firebase": "^13.5.1",
     "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

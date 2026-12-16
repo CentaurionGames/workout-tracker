@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { go, useToday } from '../app/hooks';
+import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
@@ -13,6 +14,7 @@ import { setCounts } from '../logic/workout';
 import { Icon, PainScale, Sheet } from './bits';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
+import { SyncLine } from './SyncPanel';
 
 const isIosBrowser = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
 
@@ -37,7 +39,7 @@ export function Today() {
     };
   }, [app, today]);
 
-  const active = app.sessions.find((s) => s.status === 'active');
+  const active = activeSession(app.sessions);
   const rested = app.sessions.find((s) => s.status === 'rest' && s.localDate === today);
   const morning = active ? null : needsMorningCheck(app.sessions, today);
   const advice = pain === null ? null : painPlan(pain, app.sessions, app.settings.painLimits);
@@ -88,7 +90,15 @@ export function Today() {
         </section>
       )}
 
-      {active ? (
+      {active && isElsewhere(active) ? (
+        <section className="panel stack">
+          <div>
+            <strong>Workout under way on your {active.device!.name}</strong>
+            <p className="quiet">{countText(active.id)} Carry on there, or move it to this device.</p>
+          </div>
+          <button className="btn primary" onClick={() => { store.continueHere(active); go('workout'); }}>Continue here</button>
+        </section>
+      ) : active ? (
         <section className="panel stack">
           <div>
             <strong>{active.localDate === today ? 'Workout under way' : `Workout from ${weekdayName(active.localDate)}`}</strong>
@@ -140,6 +150,7 @@ export function Today() {
         </>
       )}
       <PainHelp />
+      <SyncLine />
 
       {asking && (
         <Sheet title="Train again today?" onClose={() => setAsking(false)}>

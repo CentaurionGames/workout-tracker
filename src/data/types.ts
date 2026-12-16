@@ -43,6 +43,8 @@ export interface Session {
   status: SessionStatus;
   /** Where the workout is up to. Only while it is active. */
   live?: LiveState;
+  /** The device it is being done on. Only while it is active. */
+  device?: { id: string; name: string };
 }
 
 export type Spec = Pick<Exercise, 'sets' | 'lo' | 'hi'>;

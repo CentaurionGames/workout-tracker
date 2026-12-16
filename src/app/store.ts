@@ -5,6 +5,7 @@ import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, LocalStorage, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
 import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
 import { painSwap, skipRestForPain } from '../logic/pain';
+import { THIS_DEVICE } from './device';
 import { indexOf, nextWorkout, SetIndex } from '../logic/sessions';
 import { nextExercise } from '../logic/workout';
 
@@ -32,8 +33,13 @@ export class AppStore {
   /** Sent to storage but not confirmed, oldest first. */
   private pending: { changes: Change[]; saved: boolean }[] = [];
 
+  /** Goes up with each change here, to notice one made while loading. */
+  private revision = 0;
+  /** Something changed outside while this tab was still saving. */
+  private behind = false;
+
   constructor(private readonly storage: AppStorage, private readonly journal: Journal) {
-    storage.onOutsideChange(() => { if (this.pending.length === 0) void this.load(); });
+    storage.onOutsideChange(() => this.catchUp());
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -47,7 +53,13 @@ export class AppStore {
     for (const l of this.listeners) l();
   }
 
+  private catchUp(): void {
+    this.behind = this.pending.length > 0;
+    if (!this.behind) void this.load();
+  }
+
   async load(): Promise<void> {
+    const { revision } = this;
     try {
       const left = this.state.ready ? [] : this.journal.read();
       if (left.length > 0) {
@@ -55,7 +67,8 @@ export class AppStore {
         this.journal.write([]);
       }
       const data = await this.storage.load();
-      if (this.pending.length === 0) this.set({ ...data, ready: true, error: null });
+      if (revision !== this.revision) this.catchUp();
+      else this.set({ ...data, ready: true, error: null });
     } catch {
       this.set({ error: "Your saved workouts couldn't be opened. Close the app fully and open it again." });
     }
@@ -78,6 +91,7 @@ export class AppStore {
     }
     const entry = { changes, saved: false };
     this.pending.push(entry);
+    this.revision++;
     this.writeJournal();
     this.set({ sessions, sets, settings, adjustments, undo: null });
     void this.send(changes, [entry]);
@@ -95,6 +109,7 @@ export class AppStore {
       while (this.pending[0]?.saved) this.pending.shift();
       this.writeJournal();
       if (this.pending.length === 0 && this.state.error) this.set({ error: null });
+      if (this.behind) this.catchUp();
     } catch {
       // iPhones can drop the database connection in the background, so try once with a new one.
       if (retry) return this.flush();
@@ -141,7 +156,7 @@ export class AppStore {
     const session: Session = {
       id: newId(), workout, workoutName: workoutName(workout, plan), exercises, specs,
       startedAt: Date.now(), finishedAt: null, localDate: localDate(),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, painBefore, skipped, status: 'active',
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, painBefore, skipped, status: 'active', device: THIS_DEVICE,
     };
     session.live = {
       warmedUp: false, restEndsAt: null, restSeconds: 0, current: nextExercise(session, null, new SetIndex([], catalogOf(plan))),
@@ -205,8 +220,13 @@ export class AppStore {
   }
 
   endWorkout(session: Session, status: 'finished' | 'ended', painAfter: number | null): void {
-    const { live: _, ...rest } = session;
+    const { live: _, device: _d, ...rest } = session;
     this.apply([{ put: 'session', value: { ...rest, status, painAfter, finishedAt: Date.now() } }]);
+  }
+
+  /** Moves a workout under way on another device to this one. */
+  continueHere(session: Session): void {
+    this.apply([{ put: 'session', value: { ...session, device: THIS_DEVICE } }]);
   }
 
   /** Stops at once. What was not done counts as skipped for pain, so stopping costs nothing. */
@@ -258,7 +278,9 @@ export const everything = (data: AppData): Change[] => [
 export const historyOf = (s: AppData): History =>
   ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg, plan: s.settings.plan });
 
-export const store = new AppStore(new LocalStorage(), browserJournal);
+export const local = new LocalStorage();
+export const store = new AppStore(local, browserJournal);
+
 /** Looks up any exercise as it is now. */
 export function useExercise(): (id: ExerciseId) => Exercise {
   const catalog = catalogOf(useApp().settings.plan);

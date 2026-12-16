@@ -3,9 +3,10 @@ import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startAccount } from './app/account';
 import { store } from './app/store';
 
-void store.load();
+void store.load().then(startAccount);
 document.addEventListener('visibilitychange', () => void store.flush());
 window.addEventListener('pagehide', () => void store.flush());
 

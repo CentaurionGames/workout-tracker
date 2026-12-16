@@ -262,3 +262,4 @@ input.switch:checked { background: #1F6FEB; } input.switch:checked::after { tran
 .setting select { max-width: 60%; } .setting select:disabled, .field:disabled { opacity: .6; }
 input.field[type=date] { width: auto; }
 dialog .setting { flex-shrink: 0; } textarea.field { font: inherit; line-height: 1.4; min-height: 88px; }
+.sync-line { text-align: center; font-size: 14px; } .sync-line a { color: var(--accent, #9CC2FF); }

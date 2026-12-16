@@ -91,8 +91,8 @@ describe('an edited plan in use', () => {
     const { sessions, sets, adjustments, settings } = store.get();
     const data = { sessions, sets, adjustments, settings };
     const back = readBackup(toBackup(data)).data;
-    // A backup drops any rest timer that was running.
-    expect(back.sessions).toEqual(sessions.map((x) => ({ ...x, live: { ...x.live, restEndsAt: null, restSeconds: 0 } })));
+    // A backup drops any rest timer that was running, and which device it was on.
+    expect(back.sessions).toEqual(sessions.map(({ device: _, ...x }) => ({ ...x, live: { ...x.live, restEndsAt: null, restSeconds: 0 } })));
     expect(back.settings.plan).toEqual(plan);
     expect(toCsv(data)).toContain(`"'=Face pull, light"`);
     // XP arrives once the workout has ended.

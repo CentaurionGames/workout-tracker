@@ -1,4 +1,4 @@
-import { openDB, type IDBPDatabase } from 'idb';
+import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
 import { adjustmentId, setId, type Adjustment, type LoggedSet, type Session } from './types';
@@ -19,6 +19,9 @@ export const DEFAULT_SETTINGS: Settings = {
   useLegExtension: false, plateKg: [], installHintHidden: false,
 };
 
+/** Each setting is synced by itself, so changing one cannot undo another device's change to a different one. */
+export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg'] as const;
+
 export interface AppData {
   sessions: Session[];
   sets: LoggedSet[];
@@ -35,31 +38,66 @@ export type Change =
   /** Empties everything. Used just before restoring a backup, in the same save. */
   | { clear: 'all' };
 
-/** Everything the app needs from storage. The synced version will follow the same shape. */
+/** Everything the app's screens need from storage. */
 export interface AppStorage {
   load(): Promise<AppData>;
   /** All of the changes are saved, or none are. */
   save(changes: readonly Change[]): Promise<void>;
-  /** Called when another tab has saved something. */
+  /** Called when another tab, or another device, has changed something. */
   onOutsideChange(listener: () => void): void;
 }
 
-/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. */
-const DB_VERSION = 1;
+/** One record on its way to or from the account. */
+export interface SyncDoc {
+  /** Such as "sessions/abc" or "settings/plan". */
+  key: string;
+  /** null once deleted. */
+  value: unknown;
+  /** When the owner made the change. The latest change wins. */
+  editedAt: number;
+}
+
+/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. 2 added the stores for syncing. */
+const DB_VERSION = 2;
 
 const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments' } as const;
-const ALL = Object.values(STORES);
+const DATA = Object.values(STORES);
+/**
+ * outbox: keys of records the account does not have yet.
+ * versions: when each record was last edited.
+ * meta: the account this device belongs to, and how far it has caught up.
+ */
+const SYNC = ['outbox', 'versions', 'meta'] as const;
+const ALL = [...DATA, ...SYNC];
+
+type Tx = IDBPTransaction<unknown, string[], 'readwrite'>;
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+/** Firestore gives fields back in a different order. */
+function sorted(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(sorted);
+  if (v === null || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)]));
+}
+const splitKey = (key: string): [store: string, id: string] => {
+  const at = key.indexOf('/');
+  return [key.slice(0, at), key.slice(at + 1)];
+};
 
 export class LocalStorage implements AppStorage {
   private db: Promise<IDBPDatabase> | null = null;
   private readonly channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('workout-tracker');
+  private readonly listeners: (() => void)[] = [];
+  /** Called after a save on this device, so that it can be sent on. */
+  onSaved: (() => void) | null = null;
 
   constructor(private readonly name = 'workout-tracker') {}
 
   private open(): Promise<IDBPDatabase> {
     this.db ??= openDB(this.name, DB_VERSION, {
-      upgrade(db) {
-        for (const store of ALL) db.createObjectStore(store);
+      upgrade(db, from) {
+        if (from < 1) for (const store of DATA) db.createObjectStore(store);
+        if (from < 2) for (const store of SYNC) db.createObjectStore(store);
       },
       blocking: () => this.close(),
       terminated: () => { this.db = null; },
@@ -85,7 +123,7 @@ export class LocalStorage implements AppStorage {
 
   load(): Promise<AppData> {
     return this.attempt(async (db) => {
-      const tx = db.transaction(ALL);
+      const tx = db.transaction(DATA);
       const [sessions, sets, adjustments, settings] = await Promise.all([
         tx.objectStore('sessions').getAll(), tx.objectStore('sets').getAll(),
         tx.objectStore('adjustments').getAll(), tx.objectStore('settings').get('main'),
@@ -98,11 +136,40 @@ export class LocalStorage implements AppStorage {
   async save(changes: readonly Change[]): Promise<void> {
     try {
       const db = await this.open();
-      const tx = db.transaction(ALL, 'readwrite');
+      const tx = db.transaction(ALL, 'readwrite') as unknown as Tx;
+      // These are asked for before anything is written, so they give the values from before.
+      const account = tx.objectStore('meta').get('account');
+      const settingsBefore = tx.objectStore('settings').get('main');
+      const cleared = changes.some((c) => 'clear' in c)
+        ? DATA.filter((s) => s !== 'settings').map(async (s) => (await tx.objectStore(s).getAllKeys()).map((id) => `${s}/${String(id)}`)) : [];
+      const touched = new Set<string>();
+      let settings: Settings | null = null;
       for (const c of changes) {
-        if ('clear' in c) for (const store of ALL) void tx.objectStore(store).clear();
-        else if ('remove' in c) void tx.objectStore(STORES[c.remove]).delete(c.id);
-        else void tx.objectStore(STORES[c.put]).put(c.value, keyOf(c));
+        if ('clear' in c) {
+          for (const store of DATA) void tx.objectStore(store).clear();
+          settings = DEFAULT_SETTINGS;
+        } else if ('remove' in c) {
+          void tx.objectStore(STORES[c.remove]).delete(c.id);
+          touched.add(`${STORES[c.remove]}/${c.id}`);
+        } else {
+          void tx.objectStore(STORES[c.put]).put(c.value, keyOf(c));
+          if (c.put === 'settings') settings = c.value;
+          else touched.add(`${STORES[c.put]}/${keyOf(c)}`);
+        }
+      }
+      if (await account) {
+        for (const key of (await Promise.all(cleared)).flat()) touched.add(key);
+        if (settings) {
+          const before = { ...DEFAULT_SETTINGS, ...(await settingsBefore) } as Settings;
+          for (const f of SYNCED_SETTINGS) if (!same(before[f], settings[f])) touched.add(`settings/${f}`);
+        }
+        const now = Date.now();
+        await Promise.all([...touched].map(async (key) => {
+          // Always later than the version it replaces, even if another device's clock is ahead.
+          const last = ((await tx.objectStore('versions').get(key)) as number | undefined) ?? 0;
+          void tx.objectStore('versions').put(Math.max(now, last + 1), key);
+          void tx.objectStore('outbox').put(1, key);
+        }));
       }
       tx.commit();
       await tx.done;
@@ -111,10 +178,109 @@ export class LocalStorage implements AppStorage {
       throw error;
     }
     this.channel?.postMessage('changed');
+    this.onSaved?.();
   }
 
   onOutsideChange(listener: () => void): void {
+    this.listeners.push(listener);
     this.channel?.addEventListener('message', listener);
+  }
+
+  /* From here on: what syncing needs. */
+
+  /** The account this device is joined to, kept after signing out so that nothing is missed. */
+  account(): Promise<string | null> {
+    return this.attempt(async (db) => ((await db.get('meta', 'account')) as string | undefined) ?? null);
+  }
+
+  cursor(): Promise<number> {
+    return this.attempt(async (db) => ((await db.get('meta', 'cursor')) as number | undefined) ?? 0);
+  }
+
+  unsent(): Promise<number> {
+    return this.attempt((db) => db.count('outbox'));
+  }
+
+  /**
+   * Joins this device to an account and lists everything on it to be uploaded. These count as very
+   * old, so they fill gaps in the account but never replace something already there.
+   */
+  link(uid: string): Promise<void> {
+    return this.attempt(async (db) => {
+      const tx = db.transaction(ALL, 'readwrite') as unknown as Tx;
+      const keys = (await Promise.all(DATA.filter((s) => s !== 'settings').map(async (s) =>
+        (await tx.objectStore(s).getAllKeys()).map((id) => `${s}/${String(id)}`)))).flat();
+      const settings = { ...DEFAULT_SETTINGS, ...(await tx.objectStore('settings').get('main')) } as Settings;
+      for (const f of SYNCED_SETTINGS) if (!same(settings[f], DEFAULT_SETTINGS[f])) keys.push(`settings/${f}`);
+      for (const store of SYNC) void tx.objectStore(store).clear();
+      for (const key of keys) {
+        void tx.objectStore('outbox').put(1, key);
+        void tx.objectStore('versions').put(1, key);
+      }
+      void tx.objectStore('meta').put(uid, 'account');
+      await tx.done;
+    });
+  }
+
+  /** The next records to upload. */
+  toSend(limit: number): Promise<SyncDoc[]> {
+    return this.attempt(async (db) => {
+      const tx = db.transaction(ALL);
+      const keys = (await tx.objectStore('outbox').getAllKeys(undefined, limit)) as string[];
+      const settings = { ...DEFAULT_SETTINGS, ...(await tx.objectStore('settings').get('main')) };
+      return Promise.all(keys.map(async (key) => {
+        const [store, id] = splitKey(key);
+        const value = store === 'settings' ? settings[id as keyof Settings] : await tx.objectStore(store as 'sets').get(id);
+        return { key, value: value ?? null, editedAt: ((await tx.objectStore('versions').get(key)) as number | undefined) ?? 1 };
+      }));
+    });
+  }
+
+  /** Crosses off what the account now has, unless it has changed again since. */
+  sent(docs: readonly SyncDoc[]): Promise<void> {
+    return this.attempt(async (db) => {
+      const tx = db.transaction(['outbox', 'versions'], 'readwrite');
+      await Promise.all(docs.map(async ({ key, editedAt }) => {
+        const version = ((await tx.objectStore('versions').get(key)) as number | undefined) ?? 1;
+        if (version === editedAt) void tx.objectStore('outbox').delete(key);
+      }));
+      await tx.done;
+    });
+  }
+
+  /** Takes in changes from the account. Anything edited more recently on this device is left alone. */
+  async receive(docs: readonly SyncDoc[], cursor = 0): Promise<void> {
+    const changed = await this.attempt(async (db) => {
+      const tx = db.transaction(ALL, 'readwrite') as unknown as Tx;
+      let any = false;
+      const settings = { ...DEFAULT_SETTINGS, ...(await tx.objectStore('settings').get('main')) } as Record<string, unknown>;
+      let settingsChanged = false;
+      await Promise.all(docs.map(async ({ key, value, editedAt }) => {
+        const version = ((await tx.objectStore('versions').get(key)) as number | undefined) ?? 0;
+        if (editedAt < version) return;
+        const [store, id] = splitKey(key);
+        if (store === 'settings') {
+          if (!same(settings[id], value)) { settings[id] = value; settingsChanged = true; }
+        } else {
+          const objects = tx.objectStore(store as 'sets');
+          if (!same((await objects.get(id)) ?? null, value)) {
+            any = true;
+            if (value === null) void objects.delete(id);
+            else void objects.put(value, id);
+          }
+        }
+        void tx.objectStore('versions').put(editedAt, key);
+        void tx.objectStore('outbox').delete(key);
+      }));
+      if (settingsChanged) void tx.objectStore('settings').put(settings, 'main');
+      const last = ((await tx.objectStore('meta').get('cursor')) as number | undefined) ?? 0;
+      if (cursor > last) void tx.objectStore('meta').put(cursor, 'cursor');
+      await tx.done;
+      return any || settingsChanged;
+    });
+    if (!changed) return;
+    this.channel?.postMessage('changed');
+    for (const listener of this.listeners) listener();
   }
 }
 
