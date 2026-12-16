@@ -1,0 +1,337 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { go, useSecondsLeft, useToday, useWakeLock } from '../app/hooks';
+import { playRestOver, prepareSound } from '../app/sound';
+import { historyOf, store, useApp } from '../app/store';
+import { EXERCISES, type ExerciseId, type Variant } from '../config/exercises';
+import { setId, type LoggedSet, type Session } from '../data/types';
+import { reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
+import { ladderFor } from '../logic/ladder';
+import { exerciseState } from '../logic/progression';
+import { SetIndex } from '../logic/sessions';
+import { nextExercise, nextSet, workoutOrder } from '../logic/workout';
+import { Icon, Rolling, Sheet } from './bits';
+import { Dial } from './Dial';
+import { EndPanel } from './EndPanel';
+import { HowToSheet } from './HowTo';
+import { PainHelp } from './PainHelp';
+
+const UNDO_MS = 7000;
+
+export function Workout() {
+  const { sessions } = useApp();
+  const session = sessions.find((s) => s.status === 'active');
+  useEffect(() => { if (!session) go('', true); }, [session]);
+  return session ? <ActiveWorkout session={session} /> : null;
+}
+
+interface Numbers { kg: number; variant: Variant; reps: number }
+
+function ActiveWorkout({ session }: { session: Session }) {
+  const app = useApp();
+  const today = useToday();
+  const [sheet, setSheet] = useState<'how' | 'list' | 'end' | null>(null);
+  const [chosen, setChosen] = useState<(Numbers & { key: string }) | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [undo, setUndo] = useState<LoggedSet | null>(null);
+  useWakeLock();
+
+  const index = useMemo(() => new SetIndex(app.sets), [app.sets]);
+  const live = session.live!;
+  const order = workoutOrder(session);
+  const id = live.current;
+  const left = useSecondsLeft(live.restEndsAt);
+
+  // The sound plays only if the rest ran out while the app was on screen.
+  const wasResting = useRef(false);
+  useEffect(() => {
+    if (left > 0) wasResting.current = true;
+    else if (wasResting.current) {
+      wasResting.current = false;
+      if (app.settings.restSound && live.restEndsAt && Date.now() - live.restEndsAt < 1500) playRestOver();
+    }
+  }, [left, live.restEndsAt, app.settings.restSound]);
+
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  const state = useMemo(
+    () => (id ? exerciseState(historyOf(app), id, today) : null), [app, id, today]);
+
+  const setLive = (patch: Partial<typeof live>) => store.updateSession(session.id, { live: { ...live, ...patch } });
+  const moveTo = (next: ExerciseId | null) => { setEditing(null); setLive({ current: next }); };
+
+  const header = (
+    <header className="row gap12">
+      <a className="icon-btn" href="#/" aria-label="Leave workout"><Icon name="back" /></a>
+      <div className="steps" role="img" aria-label={`Exercise ${id ? order.indexOf(id) + 1 : order.length} of ${order.length}`}>
+        {order.map((x) => (
+          <div key={x}><div style={{ transform: `scaleX(${index.get(session.id, x).length / EXERCISES[x].sets})` }} /></div>
+        ))}
+      </div>
+      <button className="icon-btn" aria-label="Exercises in this workout" onClick={() => setSheet('list')}><Icon name="list" /></button>
+      {id && <button className="chip" onClick={() => setSheet('how')}>How to</button>}
+    </header>
+  );
+  const sheets = (
+    <>
+      {sheet === 'how' && id && state && <HowToSheet id={id} variant={state.suggestion.variant} onClose={() => setSheet(null)} />}
+      {sheet === 'list' && (
+        <ListSheet session={session} index={index} onPick={(x) => { moveTo(x); setSheet(null); }}
+          onEnd={() => setSheet('end')} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'end' && <Sheet title="End workout?" onClose={() => setSheet(null)}><EndPanel session={session} early /></Sheet>}
+    </>
+  );
+
+  if (!id || !state) {
+    return (
+      <main className="page workout calm">
+        {header}
+        <div className="stack grow centre">
+          <h1>That's every set</h1>
+          <EndPanel session={session} early={false} />
+        </div>
+        <button className="text-link" onClick={() => moveTo(order.at(-1) ?? null)}>Go back and correct a set</button>
+        {sheets}
+      </main>
+    );
+  }
+  if (!live.warmedUp) {
+    return (
+      <main className="page workout calm">
+        {header}
+        <WarmUp order={order} today={today} onDone={() => setLive({ warmedUp: true })} />
+        <PainHelp session={session} />
+        {sheets}
+      </main>
+    );
+  }
+
+  const ex = EXERCISES[id];
+  const logged = index.get(session.id, id);
+  const edited = logged.find((s) => setId(s) === editing);
+  const n = edited?.n ?? nextSet(session.id, id, index);
+  const key = `${id}:${n}:${edited ? 'edit' : 'new'}`;
+  const before = edited ?? logged.at(-1);
+  const suggestion = state.suggestion;
+  const numbers: Numbers = chosen?.key === key ? chosen
+    : before ? { kg: before.weightKg, variant: before.variant, reps: before.reps }
+    : { kg: suggestion.kg, variant: suggestion.variant, reps: suggestion.target };
+  const choose = (patch: Partial<Numbers>) => setChosen({ ...numbers, ...patch, key });
+
+  const weights = [...new Set([...ladderFor(ex, app.settings.plateKg).map((r) => r.kg), numbers.kg])].sort((a, b) => a - b);
+  // The slower, harder version belongs to the suggested weight. Any other weight is done normally.
+  const chooseKg = (kg: number) => choose({ kg, variant: kg === suggestion.kg ? suggestion.variant : 'standard' });
+  const turn = (by: number) => {
+    const kg = weights[weights.indexOf(numbers.kg) + by];
+    if (kg !== undefined) chooseKg(kg);
+  };
+  const changeReps = (by: number) => choose({ reps: Math.min(99, Math.max(0, numbers.reps + by)) });
+
+  const resting = left > 0 && !edited && n !== null;
+  const fixed = weights.length < 2;
+  const last = state.entries.at(-1);
+  const declinable = !edited && logged.length === 0
+    && (suggestion.kg !== state.kg || suggestion.variant !== state.variant);
+  const atSuggestion = numbers.kg === suggestion.kg && numbers.variant === suggestion.variant;
+
+  const save = () => {
+    if (app.settings.restSound) prepareSound();
+    if (edited) {
+      store.correctSet(edited, { weightKg: numbers.kg, reps: numbers.reps, variant: numbers.variant });
+      setEditing(null);
+    } else if (n === null) {
+      moveTo(nextExercise(session, id, index));
+    } else {
+      const set = {
+        exerciseId: id, n, weightKg: numbers.kg, reps: numbers.reps, variant: numbers.variant,
+        targetReps: suggestion.target, suggestedKg: suggestion.kg,
+      };
+      store.finishSet(session, set);
+      setUndo({ ...set, sessionId: session.id, localDate: session.localDate, loggedAt: 0, updatedAt: 0 });
+    }
+  };
+  const takeBack = () => {
+    if (!undo) return;
+    store.undoSet(session, undo);
+    setEditing(null);
+    setChosen({ key: `${undo.exerciseId}:${undo.n}:new`, kg: undo.weightKg, variant: undo.variant, reps: undo.reps });
+    setUndo(null);
+  };
+  const ready = () => setLive({ restEndsAt: null });
+
+  return (
+    <main className="page workout">
+      <Keys active={!sheet} onReps={changeReps} onWeight={resting ? () => {} : turn} onEnter={resting ? ready : save} />
+      {header}
+      <div className="title" key={id}>
+        <h1>{ex.name}</h1>
+        <div className="row aim">
+          <div className="quiet">
+            Aim for {suggestion.target} reps{ex.sides === 2 && ' each side'}.
+            {last && ` Last time ${last.sets.map((s) => s.reps).join(', ')}`}
+          </div>
+          {undo && <button className="chip" onClick={takeBack}>Undo set</button>}
+        </div>
+        <p className="reason">
+          {reasonText(state)}{numbers.variant !== 'standard' && ` ${VARIANT_CUE[numbers.variant]}`}
+          {declinable && (
+            <button className="text-link inline" onClick={() => choose(atSuggestion
+              ? { kg: state.kg, variant: state.variant, reps: state.target }
+              : { kg: suggestion.kg, variant: suggestion.variant, reps: suggestion.target })}>
+              {atSuggestion ? `Stay at ${state.variant === suggestion.variant || state.kg !== suggestion.kg ? weightText(ex, state.kg) : 'the usual version'}`
+                : 'Use the suggestion'}
+            </button>
+          )}
+        </p>
+      </div>
+
+      <div className="dial-area">
+        <Dial weights={weights} kg={numbers.kg} onChange={chooseKg} locked={fixed || resting}
+          rest={resting ? left / Math.max(live.restSeconds, left) : null}>
+          {resting
+            ? <><div className="dial-n time" role="timer">{clock(left)}</div><div className="quiet">Sit and rest</div></>
+            : <><div className={`dial-n${numbers.kg ? '' : ' word'}`}><Rolling value={numbers.kg || 'Body'} /></div><div className="quiet">{unitText(ex, numbers.kg)}</div></>}
+        </Dial>
+        {!fixed && !resting && (
+          <>
+            <button className="round left" aria-label="Lighter" onClick={() => turn(-1)}><Icon name="minus" size={26} /></button>
+            <button className="round right" aria-label="Heavier" onClick={() => turn(1)}><Icon name="plus" size={26} /></button>
+          </>
+        )}
+        <div className="sr" aria-live="polite">{numbers.kg ? `${numbers.kg} kg` : 'Bodyweight'}, {numbers.reps} reps</div>
+      </div>
+
+      <div className="row">
+        <button className="round" aria-label="One rep fewer" onClick={() => changeReps(-1)}><Icon name="minus" size={26} /></button>
+        <div className="reps"><Rolling value={numbers.reps} /><span className="quiet">{ex.sides === 2 ? 'reps each side' : 'reps'}</span></div>
+        <button className="round" aria-label="One rep more" onClick={() => changeReps(1)}><Icon name="plus" size={26} /></button>
+      </div>
+
+      <div className="pills">
+        {Array.from({ length: ex.sets }, (_, i) => {
+          const done = logged.find((s) => s.n === i + 1);
+          const now = n === i + 1;
+          return done
+            ? <button key={i} className={`pill done${now ? ' now' : ''}`} aria-label={`Correct set ${i + 1}, ${done.reps} reps`}
+                onClick={() => { setChosen(null); setEditing(now ? null : setId(done)); }}>Set {i + 1}: {done.reps}</button>
+            : <div key={i} className={`pill${now ? ' now' : ''}`}>Set {i + 1}</div>;
+        })}
+      </div>
+
+      {resting ? (
+        <div className="row gap10">
+          <button className="btn big-btn" style={{ flex: 1 }}
+            onClick={() => setLive({ restEndsAt: live.restEndsAt! + 15_000, restSeconds: Math.max(live.restSeconds, left + 15) })}>+15 s</button>
+          <button className="btn big-btn rest" style={{ flex: 2 }} onClick={ready}>I'm ready</button>
+        </div>
+      ) : (
+        <button className="btn big-btn primary" onClick={save}>
+          {edited ? `Save set ${n}` : n === null ? 'Next exercise' : `Finish set ${n}`}
+        </button>
+      )}
+      <PainHelp session={session} />
+      {sheets}
+    </main>
+  );
+}
+
+const clock = (seconds: number): string => {
+  const s = Math.ceil(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function Keys({ active, onReps, onWeight, onEnter }:
+  { active: boolean; onReps: (by: number) => void; onWeight: (by: number) => void; onEnter: () => void }) {
+  useEffect(() => {
+    if (!active) return;
+    const press = (e: KeyboardEvent) => {
+      const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+      if (by) {
+        e.preventDefault();
+        (e.shiftKey ? onWeight : onReps)(by);
+      } else if (e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement).closest('button, a')) onEnter();
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
+  return null;
+}
+
+function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; onDone: () => void }) {
+  const app = useApp();
+  const easy = ['press', 'row'].flatMap((kind) => order.find((x) => x.endsWith(kind)) ?? []);
+  return (
+    <div className="stack grow centre">
+      <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged.</p></div>
+      <ol className="panel warm">
+        <li><strong>Arm circles</strong><span className="quiet">10 each way, sitting down</span></li>
+        {easy.map((x) => (
+          <li key={x}>
+            <strong>{EXERCISES[x].name}, one easy set</strong>
+            <span className="quiet">{warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg, about half weight</span>
+          </li>
+        ))}
+      </ol>
+      <button className="btn big-btn primary" onClick={onDone}>I'm warm, start set 1</button>
+      <button className="text-link" onClick={onDone}>Skip warm-up</button>
+    </div>
+  );
+}
+
+function ListSheet({ session, index, onPick, onEnd, onClose }: {
+  session: Session; index: SetIndex; onPick: (id: ExerciseId) => void; onEnd: () => void; onClose: () => void;
+}) {
+  const order = workoutOrder(session);
+  const live = session.live!;
+  const slotOf = (id: ExerciseId) => session.skipped.find((s) => s.replacedBy === id)?.exerciseId ?? id;
+
+  const move = (id: ExerciseId, by: number) => {
+    const exercises = [...session.exercises];
+    const other = order[order.indexOf(id) + by];
+    if (!other) return;
+    const [a, b] = [exercises.indexOf(slotOf(id)), exercises.indexOf(slotOf(other))];
+    [exercises[a], exercises[b]] = [exercises[b]!, exercises[a]!];
+    store.updateSession(session.id, { exercises });
+  };
+  const skip = (id: ExerciseId) => {
+    const skipped = [...session.skipped.filter((s) => s.exerciseId !== slotOf(id)), { exerciseId: slotOf(id), reason: 'choice' as const }];
+    const next = { ...session, skipped };
+    const current = live.current === id ? nextExercise(next, null, index) : live.current;
+    store.updateSession(session.id, { skipped, live: { ...live, current } });
+  };
+  const bringBack = (id: ExerciseId) => {
+    const skipped = session.skipped.filter((s) => s.exerciseId !== id);
+    store.updateSession(session.id, { skipped, live: { ...live, current: live.current ?? id } });
+  };
+  return (
+    <Sheet title={`Workout ${session.workout}`} onClose={onClose}>
+      <ul className="list">
+        {order.map((id, i) => {
+          const done = index.get(session.id, id).length;
+          const { name, sets } = EXERCISES[id];
+          return (
+            <li key={id}>
+              <button className="list-main" onClick={() => onPick(id)} aria-current={id === live.current}>
+                <strong>{name}</strong><span className="quiet">{done} of {sets} sets{id === live.current ? ', now' : ''}</span>
+              </button>
+              <button className="icon-btn" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(id, -1)}><Icon name="up" /></button>
+              <button className="icon-btn" aria-label={`Move ${name} down`} disabled={i === order.length - 1} onClick={() => move(id, 1)}><Icon name="down" /></button>
+              {done < sets && <button className="chip" aria-label={`Skip ${name}`} onClick={() => skip(id)}>Skip</button>}
+            </li>
+          );
+        })}
+        {session.skipped.filter((s) => !s.replacedBy).map((s) => (
+          <li key={s.exerciseId} className="dim">
+            <div className="list-main"><strong>{EXERCISES[s.exerciseId].name}</strong><span className="quiet">{s.reason === 'pain' ? 'Off today for pain' : 'Skipped'}</span></div>
+            {s.reason === 'choice' && <button className="chip" onClick={() => bringBack(s.exerciseId)}>Bring back</button>}
+          </li>
+        ))}
+      </ul>
+      <button className="btn" onClick={onEnd}>End workout early</button>
+    </Sheet>
+  );
+}

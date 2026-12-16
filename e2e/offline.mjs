@@ -1,0 +1,36 @@
+// Checks the built app with no connection: node e2e/offline.mjs http://localhost:4173/workout-tracker/ [folder]
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+const [url, shots] = process.argv.slice(2);
+const browser = await chromium.launch({ channel: 'chrome' });
+const context = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true });
+const page = await context.newPage();
+await page.goto(url);
+await page.evaluate(() => navigator.serviceWorker.ready);
+await page.waitForTimeout(1500);
+await context.setOffline(true);
+await page.reload();
+const slider = await page.locator('#pain-before').boundingBox();
+await page.mouse.click(slider.x + 22, slider.y + 22);
+await page.getByRole('button', { name: 'Start workout' }).click();
+await page.getByRole('button', { name: /start set 1/ }).click();
+await page.getByRole('button', { name: 'Finish set 1' }).click();
+await page.waitForTimeout(700);
+if (shots) await page.screenshot({ path: `${shots}/small-rest.png` });
+await page.getByRole('button', { name: 'How to' }).click();
+assert.ok((await page.locator('body').innerText()).includes('Videos need an internet connection'));
+// Close everything without warning, then open again, still offline.
+await page.close({ runBeforeUnload: false });
+const again = await context.newPage();
+await again.goto(`${url}#/workout`);
+await again.getByRole('button', { name: 'Correct set 1, 8 reps' }).waitFor();
+await again.getByRole('button', { name: "I'm ready" }).click();
+await again.waitForTimeout(500);
+if (shots) await again.screenshot({ path: `${shots}/small-set.png` });
+const scrolls = await again.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+assert.ok(scrolls <= 0, `the workout screen fits without scrolling (over by ${scrolls})`);
+await again.setViewportSize({ width: 390, height: 751 });
+await again.waitForTimeout(300);
+if (shots) await again.screenshot({ path: `${shots}/notch-set.png` });
+await browser.close();
+console.log('Offline steps passed');

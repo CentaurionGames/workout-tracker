@@ -1,0 +1,74 @@
+import { EXERCISES, type Exercise, type ExerciseId, type Variant } from '../config/exercises';
+import { DIAL_KG } from '../config/weights';
+import { dayNumber } from './dates';
+import type { ExerciseState, Suggestion } from './progression';
+import type { LocalDate } from '../data/types';
+
+export const VARIANT_CUE: Record<Variant, string> = {
+  standard: '',
+  'slow-lower': 'Lower for 3 seconds on every rep.',
+  further: 'Roll slightly further, only as far as your lower back stays flat.',
+};
+
+export const weightText = (ex: Exercise, kg: number): string =>
+  kg === 0 ? (ex.ladder === 'plates' ? 'no added weight' : 'bodyweight') : `${kg} kg`;
+
+/** "11.5 kg, 3 × 9" or "3 × 15 each side". */
+export function planText(id: ExerciseId, s: Pick<Suggestion, 'kg' | 'target'>): string {
+  const ex = EXERCISES[id];
+  const reps = `${ex.sets} × ${s.target}`;
+  return s.kg > 0 ? `${s.kg} kg, ${reps}` : ex.sides === 2 ? `${reps} each side` : reps;
+}
+
+export function unitText(ex: Exercise, kg: number): string {
+  if (kg === 0) return 'weight only';
+  if (ex.ladder === 'fixed') return 'kg ball';
+  if (ex.ladder === 'plates') return 'kg added';
+  if (ex.id === 'glute-bridge') return 'kg, across your hips';
+  return ex.implements === 1 ? 'kg, one dumbbell' : 'kg each';
+}
+
+/** Why today's numbers are what they are. Empty when there is nothing to explain. */
+export function reasonText(state: ExerciseState): string {
+  const ex = EXERCISES[state.exerciseId];
+  const s = state.suggestion;
+  const current = weightText(ex, state.kg);
+  const next = state.next && (state.next.variant === state.variant || state.next.kg !== state.kg)
+    ? weightText(ex, state.next.kg) : 'a harder version';
+  switch (s.reason) {
+    case 'first-time': return 'A starting point. Change it if it feels wrong.';
+    case 'confirm': return state.next ? `${state.top}s once more, then ${next}.` : '';
+    case 'step-up':
+      if (s.variant !== state.variant) return 'You earned a harder version.';
+      return `Step up from ${current}.` + (s.bigJumpPercent ? ` It's ${s.bigJumpPercent}% heavier, so expect fewer reps.` : '');
+    case 'too-heavy':
+      return state.next && state.top > ex.hi ? `A step lighter. Build to ${state.top}s before ${next} returns.` : 'A step lighter for now.';
+    case 'lighter-session': return `One lighter session, then back to ${current}.`;
+    case 'time-off': return `It's been ${s.daysOff} days, so this is an easier return.`;
+    case 'hold': return ex.ladder === 'fixed' ? 'Hold at 10, slow and controlled.' : 'Top of the ladder. Keep it strong.';
+    case 'build': case 'owner': return '';
+  }
+}
+
+/** The closest dial setting to half of a weight. */
+export const warmUpKg = (kg: number): number =>
+  DIAL_KG.reduce((best, w) => (Math.abs(w - kg / 2) < Math.abs(best - kg / 2) ? w : best));
+
+const asUtc = (d: LocalDate) => new Date(`${d}T00:00:00Z`);
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const weekdayOf = (d: LocalDate): number => asUtc(d).getUTCDay();
+export const weekdayName = (d: LocalDate): string => WEEKDAYS[weekdayOf(d)]!;
+export const longDate = (d: LocalDate): string =>
+  `${weekdayName(d)} ${asUtc(d).getUTCDate()} ${asUtc(d).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
+
+export const addDays = (d: LocalDate, n: number): LocalDate =>
+  new Date((dayNumber(d) + n) * 86_400_000).toISOString().slice(0, 10);
+
+const PLANNED_WEEKDAYS = [1, 3, 5];
+
+/** The next Monday, Wednesday or Friday after a date. */
+export function nextPlannedDay(after: LocalDate): LocalDate {
+  let d = addDays(after, 1);
+  while (!PLANNED_WEEKDAYS.includes(weekdayOf(d))) d = addDays(d, 1);
+  return d;
+}

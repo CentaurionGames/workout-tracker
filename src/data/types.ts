@@ -34,6 +34,17 @@ export interface Session {
   painNextMorning?: number | null;
   skipped: SkippedExercise[];
   status: SessionStatus;
+  /** Where the workout is up to. Only while it is active. */
+  live?: LiveState;
+}
+
+export interface LiveState {
+  warmedUp: boolean;
+  /** null once every set is logged. */
+  current: ExerciseId | null;
+  /** The end time, not a count, so it is right after the phone locks. */
+  restEndsAt: number | null;
+  restSeconds: number;
 }
 
 export interface LoggedSet {

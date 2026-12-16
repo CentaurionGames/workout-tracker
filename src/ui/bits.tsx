@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { reducedMotion } from '../app/hooks';
+
+const PATHS = {
+  back: 'M15 5l-7 7 7 7', minus: 'M5 12h14', plus: 'M12 5v14M5 12h14',
+  home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z',
+  chart: 'M5 20v-7M12 20V5M19 20v-10', dumbbell: 'M3 12h18M6 7v10M18 7v10',
+  list: 'M4 7h16M4 12h16M4 17h10', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', next: 'M9 5l7 7-7 7',
+  settings: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5',
+} as const;
+
+export function Icon({ name, size = 24 }: { name: keyof typeof PATHS; size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>
+  );
+}
+
+const CLOSE_MS = 420;
+
+/** Slides up from the bottom. Drag the top down, tap outside or press Escape to close. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const drag = useRef<{ y: number; at: number } | null>(null);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (!dialog.open) dialog.showModal();
+  }, []);
+
+  const close = () => {
+    if (closing) return;
+    setClosing(true);
+    ref.current!.style.transform = 'translateY(105%)';
+    setTimeout(onClose, reducedMotion() ? 0 : CLOSE_MS - 60);
+  };
+  const down = (e: PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, at: e.timeStamp };
+    ref.current!.style.transition = 'none';
+  };
+  const move = (e: PointerEvent<HTMLElement>) => {
+    if (drag.current) ref.current!.style.transform = `translateY(${Math.max(0, e.clientY - drag.current.y)}px)`;
+  };
+  const up = (e: PointerEvent<HTMLElement>) => {
+    if (!drag.current) return;
+    const moved = e.clientY - drag.current.y;
+    const speed = moved / Math.max(1, e.timeStamp - drag.current.at);
+    drag.current = null;
+    ref.current!.style.transition = '';
+    if (moved > 110 || (moved > 30 && speed > 0.5)) close();
+    else ref.current!.style.transform = '';
+  };
+  return (
+    <dialog ref={ref} className={`sheet${closing ? ' closing' : ''}`} aria-label={title}
+      onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close(); } }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="sheet-in">
+        <header className="sheet-head" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <h2>{title}</h2>
+          <button className="chip" onClick={close}>Close</button>
+        </header>
+        <div className="sheet-body">{children}</div>
+      </div>
+    </dialog>
+  );
+}
+
+/** 0 to 10. Starts empty, so a score is never assumed. */
+export function PainScale({ id, label, value, onChange }:
+  { id: string; label: string; value: number | null; onChange: (v: number) => void }) {
+  const commit = (e: { currentTarget: HTMLInputElement }) => onChange(Number(e.currentTarget.value));
+  const shown = value ?? 0;
+  return (
+    <div className="pain">
+      <div className="row baseline">
+        <label htmlFor={id}>{label}</label>
+        <div><span className="pain-n">{value ?? '–'}</span><span className="quiet"> of 10</span></div>
+      </div>
+      <input id={id} type="range" min="0" max="10" step="1" value={shown}
+        className={value === null ? 'unset' : ''} aria-valuetext={value === null ? 'Not set' : `${value} of 10`}
+        style={{ '--at': shown / 10 } as React.CSSProperties} onChange={commit}
+        onPointerUp={commit} onKeyUp={(e) => { if (e.key !== 'Tab') commit(e); }} />
+    </div>
+  );
+}
+
+/** The new value slides up each time it changes. */
+export const Rolling = ({ value, className = '' }: { value: string | number; className?: string }) =>
+  <span key={value} className={`rolling ${className}`}>{value}</span>;

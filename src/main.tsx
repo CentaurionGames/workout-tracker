@@ -1,0 +1,12 @@
+import '@fontsource-variable/geist/wght.css';
+import './styles.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { store } from './app/store';
+
+void store.load();
+document.addEventListener('visibilitychange', () => void store.flush());
+window.addEventListener('pagehide', () => void store.flush());
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
