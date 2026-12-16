@@ -19,7 +19,8 @@ Stay on the free **Spark** plan. If a page asks you to upgrade or add a card, go
 1. On the overview page, click the **Web** icon, `</>`. If you don't see it, click **Add app** first.
 2. Type a nickname, such as `workouts`. Leave Firebase Hosting unticked if it is offered. Click **Register app**.
 3. Firebase shows some code containing `const firebaseConfig = { ... }`. Copy the part from `{` to `}`.
-4. Paste it into `src/config/firebase.ts`, replacing the word `null` in the line that starts `const LIVE`.
+4. Paste it into `src/config/firebase.ts`, in the line that starts `const LIVE`.
+   Replace only the **last** `null`, just before the semicolon. Leave the first one, and keep the semicolon.
 
 To find it again: **Project settings** (the gear), then the **Your apps** card, then **Config**.
 
@@ -50,7 +51,7 @@ GitHub may still email you about a "Google API key". Firebase's guide says these
 
 ## 6. Turn on sync
 
-1. Publish the app with the settings from step 2. Pushing to the `main` branch does this by itself in about two minutes.
+1. Publish the app with the settings from step 2. This happens on GitHub, not in Firebase: push the change to the `main` branch and it is live a few minutes later. If Claude is helping you, just ask it to publish.
 2. Open the app while online, and tap **Update now** when it offers.
 3. On the device that has your workouts, go to **Settings**, then **Sync**, and sign in. Tap **Upload** when it asks.
 4. Wait for **Synced**, then sign in on your other devices.
