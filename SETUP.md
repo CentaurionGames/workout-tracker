@@ -33,7 +33,7 @@ GitHub may still email you about a "Google API key". Firebase's guide says these
 2. Open the **Sign-in method** tab, choose **Email/password**, switch on the first option only, and click **Save**.
 3. Open the **Users** tab and click **Add user**. Type your email and a new, strong password that you use nowhere else. Save it in your password manager.
 4. Your login now appears in the list. Copy its **User UID**, a long mix of letters and numbers. You need it in step 5.
-5. Open the **Settings** tab, then **User actions**. If there is an option that lets people create accounts, switch it off and save. If there isn't, carry on: the rules already keep everyone else out.
+5. Open the **Settings** tab, then **User actions**. Untick **Enable create (sign-up)** and click **Save**. Leave the others as they are.
 
 ## 4. Create the database
 
