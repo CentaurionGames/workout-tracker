@@ -30,7 +30,7 @@ const BIGGEST_BACKUP = 50_000_000;
 
 export function DataPanel() {
   const app = useApp();
-  const { phase } = useAccount();
+  const { phase, status } = useAccount();
   const today = useToday();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
@@ -50,8 +50,9 @@ export function DataPanel() {
   };
   return (
     <section className="panel stack" id="data">
-      <div><h2>Your data</h2><p className="quiet">{app.error ?? (phase === 'on'
+      <div><h2>Your data</h2><p className="quiet">{app.error ?? (phase === 'on' && status.state === 'synced'
         ? 'Saved on this device and in your account. An extra backup now and then is still a good idea.'
+        : phase === 'on' ? 'Saved on this device. An extra backup now and then is still a good idea.'
         : 'Saved on this device only, for now. Save a backup now and then, and keep it somewhere else.')}</p></div>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-backup-${today}.json`, toBackup(app), 'application/json')}>Save a backup</button>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>

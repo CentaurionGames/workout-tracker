@@ -112,6 +112,15 @@ assert.equal(await count('sets'), 1);
 await phone.context.setOffline(false);
 await until('the offline set to arrive', async () => (await count('sets')) === 2);
 await mac.has('2 of 15 sets logged.');
+await phone.page.getByText('Synced', { exact: true }).waitFor();
+
+// Opened offline with nothing to send, then reconnected.
+await phone.context.setOffline(true);
+await phone.page.reload();
+await phone.page.getByText('2 of 15 sets logged.').waitFor();
+await phone.page.waitForTimeout(12_000); // Firebase gives up waiting after 10 seconds.
+await phone.context.setOffline(false);
+await phone.page.getByText('Synced', { exact: true }).waitFor();
 
 // Move the workout to the Mac. The phone lets go of it.
 await phone.page.evaluate(() => { location.hash = '/workout'; });

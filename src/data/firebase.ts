@@ -136,14 +136,20 @@ export function firestoreRemote(uid: string): Remote {
         early = [];
         onDocs(docs, latest);
       };
-      const stops = COLLECTIONS.map((name) => onSnapshot(
-        query(collection(db, `users/${uid}/${name}`), where('syncedAt', '>=', from)), (snap) => {
-          if (snap.metadata.fromCache) return; // Not heard from the server yet.
-          const docs = snap.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc);
+      // Asking for metadata too means hearing from the server even when it has nothing new to say.
+      const options = { includeMetadataChanges: true };
+      const stops = COLLECTIONS.map((name) => {
+        let connected = false;
+        return onSnapshot(query(collection(db, `users/${uid}/${name}`), where('syncedAt', '>=', from)), options, (snap) => {
+          if (snap.metadata.fromCache) { connected = false; return; }
+          // Anything skipped while disconnected would be missing from the list of changes, so take them all.
+          const docs = connected ? snap.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc) : snap.docs;
+          connected = true;
           take(name, () => docs.map((d) => toDoc(`${name}/${d.id}`, d.data())), docs.map((d) => d.data().syncedAt));
-        }, fail));
+        }, fail);
+      });
       // Settings are one small record, so there is no need to look for changes only.
-      stops.push(onSnapshot(main, (snap) => {
+      stops.push(onSnapshot(main, options, (snap) => {
         if (snap.metadata.fromCache) return;
         const data = snap.data();
         take('settings', () => (data ? settingDocs(data) : []), []);
