@@ -1,0 +1,151 @@
+import { EXERCISES, type ExerciseId } from '../config/exercises';
+import type { History, LoggedSet, Session } from '../data/types';
+import { weekNumber } from '../logic/dates';
+import { findRung, ladderFor } from '../logic/ladder';
+import { exerciseState, type Entry } from '../logic/progression';
+import { countsAsFinished, exercisesDone, inOrder, SetIndex } from '../logic/sessions';
+import { isMilestone } from './secrets';
+
+/* Worked out from history every time, never kept as a running total, so edits and sync cannot double it. */
+
+export const XP = {
+  session: 100,
+  beatLastTime: 10,
+  newWeight: 50,
+  milestone: 150,
+  fullWeek: 100,
+  sessionsInFullWeek: 3,
+  kgPerXp: 40,
+  perBodyweightRep: 0.15,
+} as const;
+
+export interface SessionXp {
+  sessionId: string;
+  finished: boolean;
+  session: number;
+  lift: number;
+  beatLastTime: ExerciseId[];
+  newWeights: { exerciseId: ExerciseId; kg: number }[];
+  milestones: { exerciseId: ExerciseId; kg: number }[];
+  fullWeek: number;
+  total: number;
+}
+
+const isOverreach = (set: LoggedSet): boolean =>
+  set.weightKg > set.suggestedKg && set.reps < EXERCISES[set.exerciseId].lo;
+
+/** Lifting too heavy never pays more than the suggested weight would. */
+const creditedKg = (set: LoggedSet): number => (isOverreach(set) ? set.suggestedKg : set.weightKg);
+
+/** Unrounded, so a session is rounded only once. */
+export function liftXp(sets: readonly LoggedSet[], plateKg?: readonly number[]): number {
+  let kg = 0;
+  let bodyweightReps = 0;
+  for (const set of sets) {
+    const ex = EXERCISES[set.exerciseId];
+    const ladder = ladderFor(ex, plateKg);
+    const reps = Math.min(set.reps, ladder[findRung(ladder, creditedKg(set), set.variant)]!.hi) * ex.sides;
+    if (creditedKg(set) > 0) kg += creditedKg(set) * reps * ex.implements;
+    else bodyweightReps += reps;
+  }
+  return kg / XP.kgPerXp + bodyweightReps * XP.perBodyweightRep;
+}
+
+const sumReps = (sets: readonly LoggedSet[]) => sets.reduce((sum, s) => sum + s.reps, 0);
+
+/** More total reps than the last full attempt, with every set at least as heavy. */
+function beats(now: Entry, last: Entry | undefined, plateKg?: readonly number[]): boolean {
+  if (!last || EXERCISES[now.sets[0]!.exerciseId].ladder === 'fixed') return false;
+  const ladder = ladderFor(EXERCISES[now.sets[0]!.exerciseId], plateKg);
+  const rungs = (e: Entry) => e.sets.map((s) => findRung(ladder, creditedKg(s), s.variant));
+  return Math.min(...rungs(now)) >= Math.max(...rungs(last)) && sumReps(now.sets) > sumReps(last.sets);
+}
+
+interface Bonuses { beat: boolean; newKg?: number; milestoneKg?: number }
+
+function bonusesFor(history: History, id: ExerciseId): Map<string, Bonuses> {
+  const bySession = new Map<string, Bonuses>();
+  const earned = new Set<string>();
+  let heaviest = EXERCISES[id].startKg;
+  let last: Entry | undefined;
+  // The date only affects the next suggestion, which is not used here.
+  for (const entry of exerciseState(history, id, '1970-01-01').entries) {
+    const bonus: Bonuses = { beat: beats(entry, last, history.plateKg) };
+    if (entry.isAttempt) {
+      const lightest = Math.min(...entry.sets.map((s) => s.weightKg));
+      if (lightest > heaviest && !entry.sets.some(isOverreach)) {
+        heaviest = lightest;
+        bonus.newKg = lightest;
+      }
+      if (entry.earned) {
+        const { kg, variant } = entry.earned;
+        const key = `${kg}_${variant}`;
+        if (!earned.has(key) && isMilestone(id, kg, variant)) bonus.milestoneKg = kg;
+        earned.add(key);
+      }
+    }
+    if (entry.sets.length === EXERCISES[id].sets) last = entry;
+    bySession.set(entry.sessionId, bonus);
+  }
+  return bySession;
+}
+
+export function xpBySession(history: History): SessionXp[] {
+  const index = new SetIndex(history.sets);
+  const sessions = inOrder(history.sessions).filter((s) => s.status === 'finished' || s.status === 'ended');
+  const ids = new Set(sessions.flatMap(exercisesDone));
+  const bonuses = new Map([...ids].map((id) => [id, bonusesFor(history, id)]));
+  const lastLift = new Map<ExerciseId, number>();
+  const perWeek = new Map<number, number>();
+
+  return sessions.map((session) => {
+    const finished = countsAsFinished(session, index);
+    const result: SessionXp = {
+      sessionId: session.id, finished, session: finished ? XP.session : 0,
+      lift: sessionLift(session, index, finished, lastLift, history.plateKg),
+      beatLastTime: [], newWeights: [], milestones: [], fullWeek: 0, total: 0,
+    };
+    for (const exerciseId of exercisesDone(session)) {
+      const bonus = bonuses.get(exerciseId)?.get(session.id);
+      if (bonus?.beat) result.beatLastTime.push(exerciseId);
+      if (bonus?.newKg !== undefined) result.newWeights.push({ exerciseId, kg: bonus.newKg });
+      if (bonus?.milestoneKg !== undefined) result.milestones.push({ exerciseId, kg: bonus.milestoneKg });
+    }
+    if (finished) {
+      const week = weekNumber(session.localDate);
+      const count = (perWeek.get(week) ?? 0) + 1;
+      perWeek.set(week, count);
+      if (count === XP.sessionsInFullWeek) result.fullWeek = XP.fullWeek;
+    }
+    result.total = result.session + result.lift + result.fullWeek
+      + result.beatLastTime.length * XP.beatLastTime
+      + result.newWeights.length * XP.newWeight
+      + result.milestones.length * XP.milestone;
+    return result;
+  });
+}
+
+/** An exercise skipped for pain earns what it did the last full time, so a cut-back day costs nothing. */
+function sessionLift(
+  session: Session, index: SetIndex, finished: boolean,
+  lastLift: Map<ExerciseId, number>, plateKg?: readonly number[],
+): number {
+  const done = new Map(exercisesDone(session).map((id) => [id, liftXp(index.get(session.id, id), plateKg)]));
+  let sum = [...done.values()].reduce((a, b) => a + b, 0);
+  const skippedForPain = session.skipped.filter((s) => s.reason === 'pain');
+  if (finished) {
+    for (const skip of skippedForPain) {
+      const instead = (done.get(skip.exerciseId) ?? 0) + (skip.replacedBy ? done.get(skip.replacedBy) ?? 0 : 0);
+      sum += Math.max(0, (lastLift.get(skip.exerciseId) ?? 0) - instead);
+    }
+  }
+  const cutShort = new Set(skippedForPain.map((s) => s.exerciseId));
+  for (const [id, xp] of done) {
+    const full = index.get(session.id, id).length === EXERCISES[id].sets;
+    if (xp > 0 && !cutShort.has(id) && (full || !lastLift.has(id))) lastLift.set(id, xp);
+  }
+  return Math.round(sum);
+}
+
+export const totalXp = (history: History): number =>
+  xpBySession(history).reduce((sum, s) => sum + s.total, 0);

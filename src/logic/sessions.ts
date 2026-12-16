@@ -1,0 +1,69 @@
+import { EXERCISES, type ExerciseId, type WorkoutId } from '../config/exercises';
+import { setId, type History, type LoggedSet, type Session } from '../data/types';
+import type { LocalDate } from '../data/types';
+
+export const inOrder = (sessions: readonly Session[]): Session[] =>
+  [...sessions].sort((a, b) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : 1));
+
+/** Sets grouped by session then exercise, in set order. A repeated set keeps its latest version. */
+export class SetIndex {
+  private groups = new Map<string, LoggedSet[]>();
+
+  constructor(sets: readonly LoggedSet[]) {
+    const latest = new Map<string, LoggedSet>();
+    for (const s of sets) {
+      const seen = latest.get(setId(s));
+      if (!seen || s.updatedAt >= seen.updatedAt) latest.set(setId(s), s);
+    }
+    for (const s of latest.values()) {
+      const key = `${s.sessionId}_${s.exerciseId}`;
+      const group = this.groups.get(key);
+      if (group) group.push(s);
+      else this.groups.set(key, [s]);
+    }
+    for (const group of this.groups.values()) group.sort((a, b) => a.n - b.n);
+  }
+
+  /** Planned sets only: anything past the planned number is ignored. */
+  get(sessionId: string, exerciseId: ExerciseId): LoggedSet[] {
+    const planned = EXERCISES[exerciseId].sets;
+    return (this.groups.get(`${sessionId}_${exerciseId}`) ?? []).filter((s) => s.n >= 1 && s.n <= planned);
+  }
+}
+
+/** Everything done in a session: the plan, plus any exercise swapped in. */
+export function exercisesDone(session: Session): ExerciseId[] {
+  const swaps = session.skipped.flatMap((s) => (s.replacedBy ? [s.replacedBy] : []));
+  return [...new Set([...session.exercises, ...swaps])];
+}
+
+/** The owner tapped Finish, and at least half of the sets that were not skipped are logged. */
+export function countsAsFinished(session: Session, index: SetIndex): boolean {
+  if (session.status !== 'finished') return false;
+  const skipped = new Set(session.skipped.map((s) => s.exerciseId));
+  let planned = 0;
+  let logged = 0;
+  for (const id of exercisesDone(session)) {
+    const done = index.get(session.id, id).length;
+    if (skipped.has(id)) {
+      // Sets done before an exercise was cut short still show that a workout happened.
+      planned += done;
+    } else {
+      planned += EXERCISES[id].sets;
+    }
+    logged += done;
+  }
+  return logged > 0 && logged * 2 >= planned;
+}
+
+/** The opposite of the last finished workout, whatever the date. The very first is A. */
+export function nextWorkout(history: History): WorkoutId {
+  const index = new SetIndex(history.sets);
+  const last = inOrder(history.sessions).filter((s) => countsAsFinished(s, index)).at(-1);
+  return last?.workout === 'A' ? 'B' : 'A';
+}
+
+export function finishedToday(history: History, today: LocalDate): boolean {
+  const index = new SetIndex(history.sets);
+  return history.sessions.some((s) => s.localDate === today && countsAsFinished(s, index));
+}
