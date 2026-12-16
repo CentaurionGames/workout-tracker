@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { go } from '../app/hooks';
-import { store, useApp } from '../app/store';
+import { historyOf, store, useApp } from '../app/store';
 import type { Session } from '../data/types';
-import { countsAsFinished, SetIndex } from '../logic/sessions';
+import { countsAsFinished, indexOf } from '../logic/sessions';
 import { setCounts } from '../logic/workout';
 import { PainScale } from './bits';
 
 /** The pain check after a workout, then Finish. Used when every set is done and when ending early. */
 export function EndPanel({ session, early }: { session: Session; early: boolean }) {
-  const { sets } = useApp();
+  const app = useApp();
   const [pain, setPain] = useState<number | null>(null);
-  const index = new SetIndex(sets);
+  const index = indexOf(historyOf(app));
   const { logged, planned } = setCounts(session, index);
   const counts = countsAsFinished({ ...session, status: 'finished' }, index);
   const toGo = Math.ceil(planned / 2) - logged;

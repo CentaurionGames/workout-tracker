@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, useSecondsLeft, useToday, useWakeLock } from '../app/hooks';
 import { playRestOver, prepareSound } from '../app/sound';
-import { historyOf, store, useApp } from '../app/store';
-import { EXERCISES, type ExerciseId, type Variant } from '../config/exercises';
+import { historyOf, store, useApp, useExercise } from '../app/store';
+import type { ExerciseId, Variant } from '../config/exercises';
+import { workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
 import { exerciseState } from '../logic/progression';
-import { SetIndex } from '../logic/sessions';
+import { indexOf, type SetIndex } from '../logic/sessions';
 import { nextExercise, nextSet, workoutOrder } from '../logic/workout';
 import { Icon, Rolling, Sheet } from './bits';
 import { Dial } from './Dial';
@@ -35,7 +36,7 @@ function ActiveWorkout({ session }: { session: Session }) {
   const [undo, setUndo] = useState<LoggedSet | null>(null);
   useWakeLock();
 
-  const index = useMemo(() => new SetIndex(app.sets), [app.sets]);
+  const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const live = session.live!;
   const order = workoutOrder(session);
   const id = live.current;
@@ -68,7 +69,7 @@ function ActiveWorkout({ session }: { session: Session }) {
       <a className="icon-btn" href="#/" aria-label="Leave workout"><Icon name="back" /></a>
       <div className="steps" role="img" aria-label={`Exercise ${id ? order.indexOf(id) + 1 : order.length} of ${order.length}`}>
         {order.map((x) => (
-          <div key={x}><div style={{ transform: `scaleX(${index.get(session.id, x).length / EXERCISES[x].sets})` }} /></div>
+          <div key={x}><div style={{ transform: `scaleX(${index.get(session, x).length / index.def(session, x).sets})` }} /></div>
         ))}
       </div>
       <button className="icon-btn" aria-label="Exercises in this workout" onClick={() => setSheet('list')}><Icon name="list" /></button>
@@ -110,10 +111,10 @@ function ActiveWorkout({ session }: { session: Session }) {
     );
   }
 
-  const ex = EXERCISES[id];
-  const logged = index.get(session.id, id);
+  const ex = index.def(session, id);
+  const logged = index.get(session, id);
   const edited = logged.find((s) => setId(s) === editing);
-  const n = edited?.n ?? nextSet(session.id, id, index);
+  const n = edited?.n ?? nextSet(session, id, index);
   const key = `${id}:${n}:${edited ? 'edit' : 'new'}`;
   const before = edited ?? logged.at(-1);
   const suggestion = state.suggestion;
@@ -263,7 +264,10 @@ function Keys({ active, onReps, onWeight, onEnter }:
 
 function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; onDone: () => void }) {
   const app = useApp();
-  const easy = ['press', 'row'].flatMap((kind) => order.find((x) => x.endsWith(kind)) ?? []);
+  const exercise = useExercise();
+  // The first push and the first pull that use dumbbells.
+  const firstFor = (...muscles: string[]) => order.find((x) => exercise(x).ladder === 'dial' && muscles.includes(exercise(x).muscle));
+  const easy = [firstFor('chest', 'shoulders'), firstFor('back')].flatMap((x) => x ?? []);
   return (
     <div className="stack grow centre">
       <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged.</p></div>
@@ -271,7 +275,7 @@ function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; 
         <li><strong>Arm circles</strong><span className="quiet">10 each way, sitting down</span></li>
         {easy.map((x) => (
           <li key={x}>
-            <strong>{EXERCISES[x].name}, one easy set</strong>
+            <strong>{exercise(x).name}, one easy set</strong>
             <span className="quiet">{warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg, about half weight</span>
           </li>
         ))}
@@ -287,6 +291,8 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
 }) {
   const order = workoutOrder(session);
   const live = session.live!;
+  const exercise = useExercise();
+  const { plan } = useApp().settings;
   const slotOf = (id: ExerciseId) => session.skipped.find((s) => s.replacedBy === id)?.exerciseId ?? id;
 
   const move = (id: ExerciseId, by: number) => {
@@ -308,11 +314,11 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
     store.updateSession(session.id, { skipped, live: { ...live, current: live.current ?? id } });
   };
   return (
-    <Sheet title={`Workout ${session.workout}`} onClose={onClose}>
+    <Sheet title={workoutName(session.workout, plan, session.workoutName)} onClose={onClose}>
       <ul className="list">
         {order.map((id, i) => {
-          const done = index.get(session.id, id).length;
-          const { name, sets } = EXERCISES[id];
+          const done = index.get(session, id).length;
+          const { name, sets } = index.def(session, id);
           return (
             <li key={id}>
               <button className="list-main" onClick={() => onPick(id)} aria-current={id === live.current}>
@@ -326,7 +332,7 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
         })}
         {session.skipped.filter((s) => !s.replacedBy).map((s) => (
           <li key={s.exerciseId} className="dim">
-            <div className="list-main"><strong>{EXERCISES[s.exerciseId].name}</strong><span className="quiet">{s.reason === 'pain' ? 'Off today for pain' : 'Skipped'}</span></div>
+            <div className="list-main"><strong>{exercise(s.exerciseId).name}</strong><span className="quiet">{s.reason === 'pain' ? 'Off today for pain' : 'Skipped'}</span></div>
             {s.reason === 'choice' && <button className="chip" onClick={() => bringBack(s.exerciseId)}>Bring back</button>}
           </li>
         ))}

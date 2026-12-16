@@ -2,12 +2,13 @@ import { useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useRoute } from './app/hooks';
 import { store, useApp } from './app/store';
-import { EXERCISES, type ExerciseId } from './config/exercises';
+import { catalogOf } from './config/plan';
 import { Icon } from './ui/bits';
 import { Exercises } from './ui/Exercises';
 import { Finish } from './ui/Finish';
 import { History, SessionDetail } from './ui/History';
 import { ExerciseProgress, Progress } from './ui/Progress';
+import { PlanEditor } from './ui/PlanEditor';
 import { Settings } from './ui/Settings';
 import { Today } from './ui/Today';
 import { Workout } from './ui/Workout';
@@ -17,7 +18,7 @@ const UNDER_PROGRESS = ['history', 'exercise', 'session'];
 
 export function App() {
   const [page = '', id = ''] = useRoute();
-  const { ready, error, sessions } = useApp();
+  const { ready, error, sessions, settings } = useApp();
   const update = useUpdate();
   useEffect(() => { if (page !== 'settings' || !id) window.scrollTo(0, 0); }, [page, id]);
 
@@ -38,8 +39,9 @@ export function App() {
         <div className="banner">Update available <button className="chip" onClick={update.apply}>Update now</button></div>
       )}
       {page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
+        : page === 'plan' ? <PlanEditor workoutId={id} />
         : page === 'progress' ? <Progress /> : page === 'history' ? <History />
-        : page === 'exercise' && id in EXERCISES ? <ExerciseProgress key={id} id={id as ExerciseId} />
+        : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />
         : page === 'session' ? <SessionDetail key={id} id={id} /> : <Today />}
       <UndoBar />
       <nav className="tabs">

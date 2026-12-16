@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { EXERCISES } from '../src/config/exercises';
 import { AppStore, historyOf } from '../src/app/store';
 import type { Journal } from '../src/data/journal';
 import { LocalStorage, type AppStorage, type Change } from '../src/data/storage';
@@ -135,8 +136,8 @@ describe('order of a workout', () => {
   it('moves forward first, then back to anything missed', () => {
     expect(nextExercise(session, 'lateral-raise', index)).toBe('curl');
     expect(nextExercise(session, 'ab-roller', index)).toBe('flat-press');
-    expect(nextSet(session.id, 'ab-roller', index)).toBeNull();
-    expect(nextSet(session.id, 'curl', index)).toBe(1);
+    expect(nextSet(session, 'ab-roller', index)).toBeNull();
+    expect(nextSet(session, 'curl', index)).toBe(1);
   });
   it('counts sets', () => {
     const plain = new Log();
@@ -155,8 +156,8 @@ describe('wording', () => {
     expect(reason([[8, 8, 8]])).toBe('');
   });
   it('describes the plan and the warm-up', () => {
-    expect(planText('flat-press', { kg: 13.5, target: 9 })).toBe('13.5 kg, 3 × 9');
-    expect(planText('side-leg-raise', { kg: 0, target: 15 })).toBe('3 × 15 each side');
+    expect(planText(EXERCISES['flat-press'], { kg: 13.5, target: 9 })).toBe('13.5 kg, 3 × 9');
+    expect(planText(EXERCISES['side-leg-raise'], { kg: 0, target: 15 })).toBe('3 × 15 each side');
     expect(warmUpKg(13.5)).toBe(7);
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { go, reducedMotion } from '../app/hooks';
-import { historyOf, useApp } from '../app/store';
-import { EXERCISES } from '../config/exercises';
+import { historyOf, useApp, useExercise } from '../app/store';
+import { shortName, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
 import { XP, xpBySession } from '../game/xp';
 import { longDate, nextPlannedDay, weekdayName } from '../logic/describe';
@@ -12,6 +12,8 @@ const COUNT_MS = 1100;
 
 export function Finish({ id }: { id: string }) {
   const app = useApp();
+  const { plan } = app.settings;
+  const exercise = useExercise();
   const result = useMemo(() => {
     const all = xpBySession(historyOf(app));
     const at = all.findIndex((s) => s.sessionId === id);
@@ -39,7 +41,7 @@ export function Finish({ id }: { id: string }) {
   const { xp, before } = result;
   const { level, into, toNext } = levelFor(before + Math.round(xp.total * part));
   const climbed = level > levelFor(before).level;
-  const names = (ids: { exerciseId: keyof typeof EXERCISES }[]) => ids.map((x) => EXERCISES[x.exerciseId].name.toLowerCase()).join(', ');
+  const names = (ids: { exerciseId: string }[]) => ids.map((x) => exercise(x.exerciseId).name.toLowerCase()).join(', ');
   const lines: [string, number][] = [
     ['Session finished', xp.session],
     ['Work done', xp.lift],
@@ -53,7 +55,7 @@ export function Finish({ id }: { id: string }) {
       <div>{longDate(session.localDate)}</div>
       <div>
         <div className="finish-xp">+{Math.round(xp.total * part)}</div>
-        <div className="finish-for">XP for {xp.finished ? 'finishing' : 'the work you did in'} Workout {session.workout}</div>
+        <div className="finish-for">XP for {xp.finished ? 'finishing' : 'the work you did in'} {workoutName(session.workout, plan, session.workoutName)}</div>
         <div className="row finish-level">
           <strong className={climbed ? 'climbed' : ''}><span key={level} className="rolling">Level {level}</span>{climbed && ' reached'}</strong>
           <span>{toNext.toLocaleString('en-GB')} XP to level {level + 1}</span>
@@ -62,7 +64,7 @@ export function Finish({ id }: { id: string }) {
       </div>
       <div className="finish-lines">
         {lines.filter(([, v]) => v > 0).map(([text, v]) => <div className="row" key={text}><span>{text}</span><strong>{v}</strong></div>)}
-        <div className="row"><span>Next workout</span><strong>{weekdayName(nextPlannedDay(session.localDate))}, {nextWorkout(historyOf(app))}</strong></div>
+        <div className="row"><span>Next workout</span><strong>{weekdayName(nextPlannedDay(session.localDate, plan.days))}, {shortName(workoutName(nextWorkout(historyOf(app)), plan))}</strong></div>
       </div>
       <button className="btn big-btn white" onClick={() => go('', true)}>Done</button>
     </main>

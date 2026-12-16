@@ -1,4 +1,4 @@
-import { EXERCISES, type ExerciseId } from '../config/exercises';
+import { EXERCISES, lookup, type Catalog, type Exercise, type ExerciseId } from '../config/exercises';
 import type { LocalDate, Session, SkippedExercise } from '../data/types';
 import { exercisesDone, inOrder, type SetIndex } from './sessions';
 
@@ -30,19 +30,20 @@ export function painPlan(
   return worst >= limits.carryOverFrom ? { mode: 'reduced', because: 'last-time' } : { mode: 'full' };
 }
 
-export const isOffForPain = (id: ExerciseId): boolean => EXERCISES[id].leg || EXERCISES[id].footLoad;
+export const isOffForPain = (ex: Exercise): boolean => ex.leg || ex.footLoad;
 
-/** What can be done instead of an exercise that is off for pain. */
-export const painSwap = (id: ExerciseId): ExerciseId | null => (id === 'one-arm-row' ? 'chest-row' : null);
+/** What can be done instead of an exercise that is off for pain, unless it is already in the workout. */
+export const painSwap = (id: ExerciseId, workout: readonly ExerciseId[] = []): ExerciseId | null =>
+  (id === 'one-arm-row' && !workout.includes('chest-row') ? 'chest-row' : null);
 
-export const painSkips = (exercises: readonly ExerciseId[]): SkippedExercise[] =>
-  exercises.filter(isOffForPain).map((exerciseId) => ({ exerciseId, reason: 'pain' }));
+export const painSkips = (exercises: readonly ExerciseId[], catalog: Catalog = EXERCISES): SkippedExercise[] =>
+  exercises.filter((id) => isOffForPain(lookup(catalog, id))).map((exerciseId) => ({ exerciseId, reason: 'pain' }));
 
 /** For stopping because of pain: everything not completed is marked as skipped, so it costs nothing. */
 export function skipRestForPain(session: Session, index: SetIndex): SkippedExercise[] {
   const already = new Set(session.skipped.map((s) => s.exerciseId));
   const rest = exercisesDone(session).filter((id) =>
-    !already.has(id) && index.get(session.id, id).length < EXERCISES[id].sets);
+    !already.has(id) && index.get(session, id).length < index.def(session, id).sets);
   return [...session.skipped, ...rest.map((exerciseId) => ({ exerciseId, reason: 'pain' as const }))];
 }
 

@@ -176,6 +176,10 @@ input[type=range].unset::-webkit-slider-thumb { border-color: #59636E; backgroun
 .video { aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: #343A41; flex: none; }
 .video iframe { width: 100%; height: 100%; border: 0; display: block; }
 .list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; } .list li + li { border-top: 1px solid rgba(255,255,255,.07); }
+/* The whole row opens it, arrow included. Other buttons in the row stay on top. */
+.list li { position: relative; } .list li > :is(a, button).list-main::after { content: ''; position: absolute; inset: 0; }
+.list li > :is(a, button).list-main:active { transform: none; }
+.list li :is(a, button, select, input):not(.list-main) { position: relative; z-index: 1; }
 .list.panel { padding: 6px 18px; margin-top: 10px; }
 .list-main { flex: 1; min-width: 0; min-height: 52px; border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; justify-content: center; color: inherit; text-decoration: none; }
 .list-main .quiet { font-size: 15px; } .dim { opacity: .75; }
@@ -246,3 +250,15 @@ input.switch:checked { background: #1F6FEB; } input.switch:checked::after { tran
 @keyframes screen-in { from { transform: translateY(102%); } }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
+
+/* Edit workouts */
+.setting-link > span { display: flex; flex-direction: column; }
+.row.start { justify-content: flex-start; } .fit { font-size: 32px; overflow-wrap: anywhere; }
+.stack.gap8 { gap: 8px; } .stack.gap10 { gap: 10px; }
+.big.long { font-size: 38px; overflow-wrap: anywhere; }
+.day.pick { width: 44px; height: 44px; border-radius: 22px; border: 2px solid #3A424B; background: none; margin: 0 auto; padding: 0; color: var(--quiet); }
+.day.pick.done { background: #1F6FEB; border-color: #1F6FEB; color: #fff; } .day.pick:disabled { cursor: default; }
+.field { width: 100%; color: var(--text); } .field.short { width: 90px; } textarea.field { padding: 10px 12px; resize: vertical; line-height: 1.4; }
+.setting select { max-width: 60%; } .setting select:disabled, .field:disabled { opacity: .6; }
+input.field[type=date] { width: auto; }
+dialog .setting { flex-shrink: 0; } textarea.field { font: inherit; line-height: 1.4; min-height: 88px; }

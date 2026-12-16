@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { go, useToday } from '../app/hooks';
 import { historyOf, store, useApp } from '../app/store';
-import { EXERCISES, exercisesFor, type ExerciseId } from '../config/exercises';
+import type { ExerciseId } from '../config/exercises';
+import { catalogOf, exercisesFor } from '../config/plan';
 import { adjustmentId } from '../data/types';
 import { planText, reasonText, shortDate, VARIANT_CUE, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
@@ -16,11 +17,12 @@ export function Progress() {
   const today = useToday();
   const { states, weeks } = useMemo(() => {
     const history = historyOf(app);
-    const planned = [...exercisesFor('A'), ...exercisesFor('B')];
-    const used = new Set(app.sets.map((s) => s.exerciseId));
-    if (app.settings.useLegExtension || used.has('leg-extension')) planned.push('leg-extension');
+    const { plan, useLegExtension } = app.settings;
+    // Everything in the plan, plus anything done before that has since been taken out.
+    const used = new Set(app.sets.map((s) => s.exerciseId).filter((id) => id in catalogOf(plan)));
+    const planned = new Set([...plan.workouts.flatMap((w) => exercisesFor(w.id, useLegExtension, plan)), ...used]);
     return {
-      states: planned.map((id) => exerciseState(history, id, today)).sort(byStatus),
+      states: [...planned].map((id) => exerciseState(history, id, today)).sort(byStatus),
       weeks: sessionsPerWeek(history, today).map((w) => ({ label: shortDate(w.monday), count: w.count })),
     };
   }, [app, today]);
@@ -45,10 +47,10 @@ export function Progress() {
         {states.map((s) => (
           <li key={s.exerciseId}>
             <a className="list-main" href={`#/exercise/${s.exerciseId}`}>
-              <strong>{EXERCISES[s.exerciseId].name}</strong>
+              <strong>{s.ex.name}</strong>
               <span className={['ready', 'once-more', 'nearly-ready'].includes(statusOf(s)) ? 'near' : 'quiet'}>{headline(s)}</span>
             </a>
-            <span className="soft small">{weightText(EXERCISES[s.exerciseId], s.kg)}</span>
+            <span className="soft small">{weightText(s.ex, s.kg)}</span>
             <Icon name="next" />
           </li>
         ))}
@@ -65,8 +67,7 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
   const [changing, setChanging] = useState(false);
   const [all, setAll] = useState(false);
   const state = useMemo(() => exerciseState(historyOf(app), id, today), [app, id, today]);
-  const ex = EXERCISES[id];
-  const { entries, run } = state;
+  const { ex, entries, run } = state;
   const goal = state.top * ex.sets;
   const estimate = readyEstimate(state);
   const latest = run.at(-1);
@@ -119,7 +120,7 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
       <section className="panel stack">
         <div>
           <h2>Next time</h2>
-          <p>{planText(id, suggestion)}</p>
+          <p>{planText(ex, suggestion)}</p>
           <p className="quiet">
             {suggestion.reason === 'owner' ? 'Your choice.' : reasonText(state)}
             {suggestion.variant !== 'standard' && ` ${VARIANT_CUE[suggestion.variant]}`}
@@ -191,7 +192,7 @@ function averageText(run: readonly Entry[]): string {
 function ChangeNext({ state, onClose }: { state: ExerciseState; onClose: () => void }) {
   const app = useApp();
   const today = useToday();
-  const ex = EXERCISES[state.exerciseId];
+  const { ex } = state;
   const ladder = ladderFor(ex, app.settings.plateKg);
   const at = Math.max(0, ladder.findIndex((r) => r.kg === state.suggestion.kg && r.variant === state.suggestion.variant));
   const [rung, setRung] = useState(at);

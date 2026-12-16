@@ -1,4 +1,5 @@
-import { EXERCISES, exercisesFor, type ExerciseId, type Variant, type WorkoutId } from '../src/config/exercises';
+import { EXERCISES, lookup, type BuiltInId as ExerciseId, type Variant } from '../src/config/exercises';
+import { exercisesFor } from '../src/config/plan';
 import type { Adjustment, History, LoggedSet, Session } from '../src/data/types';
 
 /** 2024-01-01 was a Monday. */
@@ -16,7 +17,7 @@ export class Log {
   sets: LoggedSet[] = [];
   adjustments: Adjustment[] = [];
 
-  add(dayN: number, workout: WorkoutId, plan: Plan, extra: Partial<Session> = {}): Session {
+  add(dayN: number, workout: string, plan: Plan, extra: Partial<Session> = {}): Session {
     const id = `s${this.sessions.length + 1}`;
     const session: Session = {
       id, workout, exercises: exercisesFor(workout), startedAt: at(dayN), finishedAt: at(dayN) + 1,
@@ -49,9 +50,9 @@ export class Log {
 }
 
 /** Every planned set at the lowest reps and starting weight. */
-export function fullWorkout(workout: WorkoutId, leave: ExerciseId[] = []): Plan {
+export function fullWorkout(workout: string, leave: string[] = []): Plan {
   return Object.fromEntries(exercisesFor(workout).filter((id) => !leave.includes(id)).map((id) => {
-    const ex = EXERCISES[id];
+    const ex = lookup(EXERCISES, id);
     return [id, { reps: Array.from({ length: ex.sets }, () => ex.lo) }];
   }));
 }

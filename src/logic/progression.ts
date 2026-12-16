@@ -1,8 +1,9 @@
-import { EXERCISES, type Exercise, type ExerciseId } from '../config/exercises';
+import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
+import { catalogOf } from '../config/plan';
 import type { Adjustment, History, LocalDate, LoggedSet } from '../data/types';
 import { daysBetween } from './dates';
 import { findRung, ladderFor, type Rung } from './ladder';
-import { exercisesDone, inOrder, SetIndex } from './sessions';
+import { exercisesDone, indexOf, inOrder } from './sessions';
 
 /*
  * Works out each exercise's state by replaying its history in order. Nothing here is stored,
@@ -37,6 +38,8 @@ export interface Entry {
   sessionId: string;
   localDate: LocalDate;
   sets: LoggedSet[];
+  /** The exercise as it was planned that day. */
+  ex: Exercise;
   suggestion: Suggestion;
   outcome: Outcome;
   /** The weight this entry was judged at. */
@@ -50,6 +53,8 @@ export interface Entry {
 
 export interface ExerciseState {
   exerciseId: ExerciseId;
+  /** The exercise as it is now. */
+  ex: Exercise;
   /** Current weight and variation. */
   kg: number;
   variant: Rung['variant'];
@@ -74,15 +79,15 @@ const EXTRA_REPS_AFTER_TOO_HEAVY = 2;
 const stepsForTimeOff = (days: number): number => (days >= 28 ? 2 : days >= 14 ? 1 : 0);
 
 class Replay {
-  private readonly ladder: Rung[];
+  private ladder: Rung[];
   private at: number;
   private target: number;
   private tops = 0;
   private misses = 0;
   /** Set only until the next attempt, to explain the lighter weight. */
   private steppedDown = false;
-  /** Higher rep goals, by the rung they guard. */
-  private readonly bars = new Map<number, number>();
+  /** Rungs that were too heavy. They need extra reps on the rung below before they return. */
+  private readonly tooHeavy = new Set<number>();
   private lastDone: LocalDate | null = null;
   /** Kept until a full attempt, so one unfinished easy day does not cancel the easier return. */
   private timeOff = { steps: 0, days: 0 };
@@ -92,7 +97,7 @@ class Replay {
   readonly entries: Entry[] = [];
   private run: Entry[] = [];
 
-  constructor(private readonly ex: Exercise, plateKg?: readonly number[]) {
+  constructor(private ex: Exercise, private readonly plateKg?: readonly number[]) {
     this.ladder = ladderFor(ex, plateKg);
     this.at = findRung(this.ladder, ex.startKg);
     this.target = ex.lo;
@@ -100,7 +105,22 @@ class Replay {
 
   private rung(i = this.at): Rung { return this.ladder[i]!; }
 
-  private top(i = this.at): number { return this.bars.get(i + 1) ?? this.rung(i).hi; }
+  private top(i = this.at): number { 
+    return this.rung(i).hi + (this.tooHeavy.has(i + 1) ? EXTRA_REPS_AFTER_TOO_HEAVY : 0);
+  }
+
+  /** Moves to a new number of sets or rep range from here on, keeping the weight. */
+  follow(ex: Exercise): void {
+    const { sets, lo, hi } = this.ex;
+    this.ex = ex;
+    if (ex.lo === lo && ex.hi === hi && ex.sets === sets) return;
+    this.ladder = ladderFor(ex, this.plateKg);
+    this.run = []; // Totals before and after cannot be compared.
+    if (ex.lo === lo && ex.hi === hi) return;
+    this.tops = 0;
+    this.misses = 0;
+    this.target = this.entries.some((e) => e.isAttempt) ? Math.min(this.top(), Math.max(ex.lo, this.target)) : ex.lo;
+  }
 
   choose(choice: Adjustment): void {
     this.noteTimeOff(choice.localDate);
@@ -169,7 +189,7 @@ class Replay {
     const rungs = sets.map((s) => findRung(this.ladder, s.weightKg, s.variant));
     const judged = mostUsed(rungs);
     const entry: Entry = {
-      sessionId, localDate, sets, suggestion, outcome: 'unfinished',
+      sessionId, localDate, sets, ex: this.ex, suggestion, outcome: 'unfinished',
       kg: this.rung(judged).kg, variant: this.rung(judged).variant, isAttempt: false,
     };
     this.lastDone = localDate;
@@ -215,7 +235,7 @@ class Replay {
       entry.outcome = 'too-heavy';
       const heavy = firstTooHeavy ? rungs[0]! : this.at;
       if (heavy > 0) {
-        this.bars.set(heavy, this.rung(heavy - 1).hi + EXTRA_REPS_AFTER_TOO_HEAVY);
+        this.tooHeavy.add(heavy);
         this.moveTo(heavy - 1);
       }
       this.target = this.rung().lo;
@@ -224,7 +244,7 @@ class Replay {
       this.steppedDown = true;
       return;
     }
-    this.bars.delete(this.at); // The weight that was once too heavy has now been managed.
+    this.tooHeavy.delete(this.at); // The weight that was once too heavy has now been managed.
 
     // Sets done heavier than the judged weight are at least this good. Lighter ones cannot meet the target.
     const reps = sets.map((s, i) => {
@@ -258,7 +278,7 @@ class Replay {
     const next = this.ladder[this.at + 1];
     const { kg, variant } = this.rung();
     return {
-      exerciseId: this.ex.id, kg, variant,
+      exerciseId: this.ex.id, ex: this.ex, kg, variant,
       target: this.target, top: this.top(), topsInRow: this.tops, missesInRow: this.misses,
       next: next ? { kg: next.kg, variant: next.variant } : null,
       suggestion: this.suggestAt(today).suggestion,
@@ -276,8 +296,9 @@ function mostUsed(rungs: number[]): number {
 
 /** A workout still under way is left out, so its suggestions do not change halfway through. */
 export function exerciseState(history: History, exerciseId: ExerciseId, today: LocalDate): ExerciseState {
-  const index = new SetIndex(history.sets);
-  const replay = new Replay(EXERCISES[exerciseId], history.plateKg);
+  const index = indexOf(history);
+  const now = lookup(catalogOf(history.plan), exerciseId);
+  const replay = new Replay(now, history.plateKg);
   const choices = (history.adjustments ?? [])
     .filter((a) => a.exerciseId === exerciseId)
     .sort((a, b) => a.createdAt - b.createdAt);
@@ -285,8 +306,12 @@ export function exerciseState(history: History, exerciseId: ExerciseId, today: L
   for (const session of inOrder(history.sessions)) {
     if (session.status === 'active' || !exercisesDone(session).includes(exerciseId)) continue;
     while (used < choices.length && choices[used]!.createdAt <= session.startedAt) replay.choose(choices[used++]!);
-    replay.log(session.id, session.localDate, index.get(session.id, exerciseId));
+    const sets = index.get(session, exerciseId);
+    if (sets.length === 0) continue;
+    replay.follow(index.def(session, exerciseId));
+    replay.log(session.id, session.localDate, sets);
   }
   while (used < choices.length) replay.choose(choices[used++]!);
+  replay.follow(now);
   return replay.state(today);
 }

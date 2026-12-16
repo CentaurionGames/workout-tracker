@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exercisesFor } from '../src/config/exercises';
+import { exercisesFor } from '../src/config/plan';
 import { needsMorningCheck, painPlan, painSkips, skipRestForPain } from '../src/logic/pain';
 import { exerciseState } from '../src/logic/progression';
 import { readyEstimate, statusOf } from '../src/logic/ready';
@@ -38,7 +38,7 @@ describe('finished sessions', () => {
   it('a repeated save of one set counts once, and the last write wins', () => {
     const log = new Log().series('flat-press', 13.5, [[8, 8, 8]]);
     log.sets.push({ ...log.sets[0]!, reps: 9, updatedAt: log.sets[0]!.updatedAt + 1 });
-    const sets = new SetIndex(log.sets).get('s1', 'flat-press');
+    const sets = new SetIndex(log.sets).get(log.sessions[0]!, 'flat-press');
     expect(sets.map((s) => s.reps)).toEqual([9, 8, 8]);
   });
   it('stopping for pain still counts', () => {

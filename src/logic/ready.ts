@@ -1,4 +1,3 @@
-import { EXERCISES } from '../config/exercises';
 import type { Entry, ExerciseState } from './progression';
 
 export type ReadyEstimate =
@@ -28,7 +27,7 @@ export type Status =
 
 export function statusOf(state: ExerciseState): Status {
   if (state.entries.length === 0) return 'not-started';
-  if (EXERCISES[state.exerciseId].ladder === 'fixed') return 'holding';
+  if (state.ex.ladder === 'fixed') return 'holding';
   const { reason } = state.suggestion;
   if (reason === 'time-off' || reason === 'lighter-session' || reason === 'too-heavy') return 'lighter-next';
   if (!state.next) return 'holding';

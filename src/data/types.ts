@@ -1,6 +1,8 @@
-import type { ExerciseId, Variant, WorkoutId } from '../config/exercises';
+import type { Exercise, ExerciseId, Variant } from '../config/exercises';
+import type { Plan } from '../config/plan';
 
-export const SCHEMA_VERSION = 1;
+/** 2 added the editable plan. Sessions without `specs` used the original one. */
+export const SCHEMA_VERSION = 2;
 
 /** A calendar day where the owner was, as YYYY-MM-DD. */
 export type LocalDate = string;
@@ -20,9 +22,14 @@ export type SessionStatus = 'active' | 'finished' | 'ended' | 'rest';
 
 export interface Session {
   id: string;
-  workout: WorkoutId;
+  /** Which workout in the plan. */
+  workout: string;
+  /** Its name that day, in case it is later removed. */
+  workoutName?: string;
   /** What was planned, in order, including anything skipped. */
   exercises: ExerciseId[];
+  /** The sets and reps planned that day, so changing the plan later cannot rewrite the past. */
+  specs?: Record<string, Spec>;
   /** Milliseconds since 1970. */
   startedAt: number;
   finishedAt: number | null;
@@ -37,6 +44,8 @@ export interface Session {
   /** Where the workout is up to. Only while it is active. */
   live?: LiveState;
 }
+
+export type Spec = Pick<Exercise, 'sets' | 'lo' | 'hi'>;
 
 export interface LiveState {
   warmedUp: boolean;
@@ -79,6 +88,7 @@ export interface History {
   sessions: readonly Session[];
   sets: readonly LoggedSet[];
   adjustments?: readonly Adjustment[];
+  plan?: Plan;
   /** Leg extension plate loads the owner has, in kg. */
   plateKg?: readonly number[];
 }

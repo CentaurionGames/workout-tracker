@@ -1,30 +1,36 @@
 import { useMemo, useState } from 'react';
 import { go, useToday } from '../app/hooks';
-import { historyOf, store, useApp } from '../app/store';
-import { EXERCISES, type ExerciseId, type WorkoutId } from '../config/exercises';
+import { historyOf, store, useApp, useExercise } from '../app/store';
+import type { ExerciseId } from '../config/exercises';
+import { catalogOf, shortName, workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { xpBySession } from '../game/xp';
 import { longDate, monthName, VARIANT_CUE, weekdayName, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
-import { exercisesDone, inOrder, SetIndex } from '../logic/sessions';
+import { exercisesDone, indexOf, inOrder } from '../logic/sessions';
 import { Icon, Sheet } from './bits';
 
 const PAGE = 40;
 
 export function History() {
   const app = useApp();
-  const [workout, setWorkout] = useState<WorkoutId | ''>('');
+  const { plan } = app.settings;
+  const exerciseOf = useExercise();
+  const [workout, setWorkout] = useState('');
   const [exercise, setExercise] = useState<ExerciseId | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [count, setCount] = useState(PAGE);
-  const index = useMemo(() => new SetIndex(app.sets), [app.sets]);
+  const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const xp = useMemo(() => new Map(xpBySession(historyOf(app)).map((x) => [x.sessionId, x.total])), [app]);
 
   const past = inOrder(app.sessions).filter((s) => s.status !== 'active').reverse();
   const found = past.filter((s) =>
-    (!workout || (s.status !== 'rest' && s.workout === workout)) && (!exercise || index.get(s.id, exercise).length > 0)
+    (!workout || (s.status !== 'rest' && s.workout === workout)) && (!exercise || index.get(s, exercise).length > 0)
     && (!from || s.localDate >= from) && (!to || s.localDate <= to));
+  // Workouts in the plan, plus any removed ones that still have sessions.
+  const names = new Map([...plan.workouts.map((w) => w.id), ...past.filter((s) => s.status !== 'rest').map((s) => s.workout)]
+    .map((w) => [w, workoutName(w, plan, past.find((s) => s.workout === w)?.workoutName)]));
   const filtered = Boolean(workout || exercise || from || to);
   const shown = found.slice(0, count);
 
@@ -37,11 +43,12 @@ export function History() {
       {past.length === 0 ? <p className="quiet">Every workout you finish will be listed here.</p> : (
         <>
           <div className="filters">
-            <label>Workout<select value={workout} onChange={(e) => setWorkout(e.target.value as WorkoutId | '')}>
-              <option value="">Both</option><option value="A">A</option><option value="B">B</option></select></label>
+            <label>Workout<select value={workout} onChange={(e) => setWorkout(e.target.value)}>
+              <option value="">All</option>
+              {[...names].map(([id, name]) => <option key={id} value={id}>{shortName(name)}</option>)}</select></label>
             <label>Exercise<select value={exercise} onChange={(e) => setExercise(e.target.value as ExerciseId | '')}>
               <option value="">All</option>
-              {Object.values(EXERCISES).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+              {Object.values(catalogOf(plan)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
             <label>From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
             <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
           </div>
@@ -52,15 +59,15 @@ export function History() {
           <ul className="rows">
             {shown.map((s, i) => {
               const month = monthName(s.localDate);
-              const sets = exercise ? index.get(s.id, exercise) : [];
-              const total = exercisesDone(s).reduce((n, id) => n + index.get(s.id, id).length, 0);
+              const sets = exercise ? index.get(s, exercise) : [];
+              const total = exercisesDone(s).reduce((n, id) => n + index.get(s, id).length, 0);
               return (
                 <li key={s.id}>
                   {(i === 0 || monthName(shown[i - 1]!.localDate) !== month) && <h2 className="month">{month}</h2>}
                   <a href={`#/session/${s.id}`} className="session-row">
                     <span className="soft">{weekdayName(s.localDate).slice(0, 3)} {Number(s.localDate.slice(8))}</span>
-                    <span><strong>{s.status === 'rest' ? 'Rest day' : `Workout ${s.workout}`}</strong>
-                      <span className="quiet small">{exercise ? `${weightText(EXERCISES[exercise], sets[0]!.weightKg)}: ${sets.map((x) => x.reps).join(', ')}`
+                    <span><strong>{s.status === 'rest' ? 'Rest day' : workoutName(s.workout, plan, s.workoutName)}</strong>
+                      <span className="quiet small">{exercise ? `${weightText(exerciseOf(exercise), sets[0]!.weightKg)}: ${sets.map((x) => x.reps).join(', ')}`
                         : s.status === 'rest' ? 'For pain' : `${total} sets${s.status === 'ended' ? ', ended early' : ''}`}</span></span>
                     <span className="quiet small">{xp.get(s.id) ? `${xp.get(s.id)} XP` : ''}</span>
                     <Icon name="next" size={20} />
@@ -81,7 +88,7 @@ export function SessionDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState<{ exerciseId: ExerciseId; n: number } | null>(null);
   const [details, setDetails] = useState(false);
   const session = app.sessions.find((s) => s.id === id);
-  const index = useMemo(() => new SetIndex(app.sets), [app.sets]);
+  const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const xp = useMemo(() => xpBySession(historyOf(app)).find((x) => x.sessionId === id), [app, id]);
   const back = <button className="icon-btn" aria-label="Back" onClick={() => (history.length > 1 ? history.back() : go('history'))}><Icon name="back" /></button>;
   if (!session || session.status === 'active') {
@@ -93,7 +100,7 @@ export function SessionDetail({ id }: { id: string }) {
     <main className="page">
       <header className="row">{back}<button className="chip" onClick={() => setDetails(true)}>Edit details</button></header>
       <div>
-        <h1>{rest ? 'Rest day' : `Workout ${session.workout}`}</h1>
+        <h1>{rest ? 'Rest day' : workoutName(session.workout, app.settings.plan, session.workoutName)}</h1>
         <p className="quiet sub">{longDate(session.localDate)} {session.localDate.slice(0, 4)}
           {session.status === 'ended' && ', ended early'}{xp && `. ${xp.total} XP`}</p>
       </div>
@@ -105,8 +112,8 @@ export function SessionDetail({ id }: { id: string }) {
       {!rest && (
         <section className="panel stack">
           {exercisesDone(session).map((x) => {
-            const ex = EXERCISES[x];
-            const sets = index.get(id, x);
+            const ex = index.def(session, x);
+            const sets = index.get(session, x);
             const skip = session.skipped.find((s) => s.exerciseId === x);
             const same = sets.every((s) => s.weightKg === sets[0]!.weightKg);
             return (
@@ -133,8 +140,8 @@ export function SessionDetail({ id }: { id: string }) {
       )}
       <button className="btn" onClick={() => { store.edit(rest ? 'Rest day deleted' : 'Session deleted', store.sessionRemoval(id)); go('history', true); }}>
         Delete {rest ? 'rest day' : 'session'}</button>
-      {editing && <EditSet session={session} {...editing} set={index.get(id, editing.exerciseId).find((s) => s.n === editing.n)}
-        near={index.get(id, editing.exerciseId)[0]} onClose={() => setEditing(null)} />}
+      {editing && <EditSet session={session} {...editing} set={index.get(session, editing.exerciseId).find((s) => s.n === editing.n)}
+        near={index.get(session, editing.exerciseId)[0]} onClose={() => setEditing(null)} />}
       {details && <EditDetails session={session} onClose={() => setDetails(false)} />}
     </main>
   );
@@ -143,8 +150,9 @@ export function SessionDetail({ id }: { id: string }) {
 function EditSet({ session, exerciseId, n, set, near, onClose }: {
   session: Session; exerciseId: ExerciseId; n: number; set?: LoggedSet; near?: LoggedSet; onClose: () => void;
 }) {
-  const { settings } = useApp();
-  const ex = EXERCISES[exerciseId];
+  const app = useApp();
+  const { settings } = app;
+  const ex = indexOf(historyOf(app)).def(session, exerciseId);
   const from = set ?? near;
   const rungs = ladderFor(ex, settings.plateKg).map((r) => ({ kg: r.kg, variant: r.variant }));
   const was = { kg: from?.weightKg ?? ex.startKg, variant: from?.variant ?? 'standard' as const };

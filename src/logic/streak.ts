@@ -1,6 +1,6 @@
 import type { History, LocalDate } from '../data/types';
 import { weekNumber } from './dates';
-import { countsAsFinished, SetIndex } from './sessions';
+import { countsAsFinished, indexOf } from './sessions';
 
 export interface Streak {
   /** Weeks with enough sessions, not broken. */
@@ -15,7 +15,7 @@ const WEEKS_PER_FREEZE = 4;
 const MAX_FREEZES = 2;
 
 export function streak(history: History, today: LocalDate): Streak {
-  const index = new SetIndex(history.sets);
+  const index = indexOf(history);
   const finished = new Map<number, number>();
   const rested = new Set<number>();
   for (const s of history.sessions) {

@@ -28,7 +28,7 @@ export function ladderFor(ex: Exercise, plateKg: readonly number[] = []): Rung[]
   switch (ex.ladder) {
     case 'dial': return dial(0);
     case 'bodyweight-dial': return [rung(0), ...dial(5)];
-    case 'variant': return [rung(0), rung(0, ex.harderVariant)];
+    case 'variant': return ex.harderVariant ? [rung(0), rung(0, ex.harderVariant)] : [rung(0)];
     case 'plates': {
       const plates = [...new Set(plateKg)].filter((kg) => kg > 0).sort((a, b) => a - b);
       return [rung(0), ...plates.map((kg) => rung(kg))];

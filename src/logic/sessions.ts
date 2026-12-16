@@ -1,4 +1,5 @@
-import { EXERCISES, type ExerciseId, type WorkoutId } from '../config/exercises';
+import { EXERCISES, lookup, type Catalog, type Exercise, type ExerciseId } from '../config/exercises';
+import { catalogOf, DEFAULT_PLAN } from '../config/plan';
 import { setId, type History, type LoggedSet, type Session } from '../data/types';
 import type { LocalDate } from '../data/types';
 
@@ -9,7 +10,7 @@ export const inOrder = (sessions: readonly Session[]): Session[] =>
 export class SetIndex {
   private groups = new Map<string, LoggedSet[]>();
 
-  constructor(sets: readonly LoggedSet[]) {
+  constructor(sets: readonly LoggedSet[], private readonly catalog: Catalog = EXERCISES) {
     const latest = new Map<string, LoggedSet>();
     for (const s of sets) {
       const seen = latest.get(setId(s));
@@ -24,10 +25,16 @@ export class SetIndex {
     for (const group of this.groups.values()) group.sort((a, b) => a.n - b.n);
   }
 
+  /** The exercise as it was planned that day. */
+  def(session: Session, id: ExerciseId): Exercise {
+    const { sets, lo, hi } = session.specs?.[id] ?? lookup(EXERCISES, id);
+    return { ...lookup(this.catalog, id), sets, lo, hi };
+  }
+
   /** Planned sets only: anything past the planned number is ignored. */
-  get(sessionId: string, exerciseId: ExerciseId): LoggedSet[] {
-    const planned = EXERCISES[exerciseId].sets;
-    return (this.groups.get(`${sessionId}_${exerciseId}`) ?? []).filter((s) => s.n >= 1 && s.n <= planned);
+  get(session: Session, exerciseId: ExerciseId): LoggedSet[] {
+    const planned = this.def(session, exerciseId).sets;
+    return (this.groups.get(`${session.id}_${exerciseId}`) ?? []).filter((s) => s.n >= 1 && s.n <= planned);
   }
 }
 
@@ -44,26 +51,30 @@ export function countsAsFinished(session: Session, index: SetIndex): boolean {
   let planned = 0;
   let logged = 0;
   for (const id of exercisesDone(session)) {
-    const done = index.get(session.id, id).length;
+    const done = index.get(session, id).length;
     if (skipped.has(id)) {
       // Sets done before an exercise was cut short still show that a workout happened.
       planned += done;
     } else {
-      planned += EXERCISES[id].sets;
+      planned += index.def(session, id).sets;
     }
     logged += done;
   }
   return logged > 0 && logged * 2 >= planned;
 }
 
-/** The opposite of the last finished workout, whatever the date. The very first is A. */
-export function nextWorkout(history: History): WorkoutId {
-  const index = new SetIndex(history.sets);
-  const last = inOrder(history.sessions).filter((s) => countsAsFinished(s, index)).at(-1);
-  return last?.workout === 'A' ? 'B' : 'A';
+export const indexOf = (history: History): SetIndex => new SetIndex(history.sets, catalogOf(history.plan));
+
+/** The one after the last finished workout, whatever the date. Starts with the first, then goes round. */
+export function nextWorkout(history: History): string {
+  const index = indexOf(history);
+  const turn = (history.plan ?? DEFAULT_PLAN).workouts.filter((w) => w.exercises.length > 0).map((w) => w.id);
+  // A workout that has since been removed has no place in the order, so look further back.
+  const last = inOrder(history.sessions).findLast((s) => turn.includes(s.workout) && countsAsFinished(s, index));
+  return turn[last ? (turn.indexOf(last.workout) + 1) % turn.length : 0] ?? 'A';
 }
 
 export function finishedToday(history: History, today: LocalDate): boolean {
-  const index = new SetIndex(history.sets);
+  const index = indexOf(history);
   return history.sessions.some((s) => s.localDate === today && countsAsFinished(s, index));
 }

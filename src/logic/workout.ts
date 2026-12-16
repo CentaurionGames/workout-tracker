@@ -1,4 +1,4 @@
-import { EXERCISES, type ExerciseId } from '../config/exercises';
+import type { ExerciseId } from '../config/exercises';
 import type { Session } from '../data/types';
 import { exercisesDone, type SetIndex } from './sessions';
 
@@ -12,9 +12,9 @@ export function workoutOrder(session: Pick<Session, 'exercises' | 'skipped'>): E
 }
 
 /** The first set not logged yet, or null when the exercise is complete. */
-export function nextSet(sessionId: string, id: ExerciseId, index: SetIndex): number | null {
-  const done = new Set(index.get(sessionId, id).map((s) => s.n));
-  for (let n = 1; n <= EXERCISES[id].sets; n++) if (!done.has(n)) return n;
+export function nextSet(session: Session, id: ExerciseId, index: SetIndex): number | null {
+  const done = new Set(index.get(session, id).map((s) => s.n));
+  for (let n = 1; n <= index.def(session, id).sets; n++) if (!done.has(n)) return n;
   return null;
 }
 
@@ -23,7 +23,7 @@ export function nextExercise(session: Session, from: ExerciseId | null, index: S
   const order = workoutOrder(session);
   const start = from ? Math.max(0, order.indexOf(from)) : 0;
   return [...order.slice(start), ...order.slice(0, start)]
-    .find((id) => nextSet(session.id, id, index) !== null) ?? null;
+    .find((id) => nextSet(session, id, index) !== null) ?? null;
 }
 
 /** Sets logged and planned, with skipped exercises counted the same way as `countsAsFinished`. */
@@ -32,9 +32,9 @@ export function setCounts(session: Session, index: SetIndex): { logged: number; 
   let logged = 0;
   let planned = 0;
   for (const id of exercisesDone(session)) {
-    const done = index.get(session.id, id).length;
+    const done = index.get(session, id).length;
     logged += done;
-    planned += order.has(id) ? EXERCISES[id].sets : done;
+    planned += order.has(id) ? index.def(session, id).sets : done;
   }
   return { logged, planned };
 }

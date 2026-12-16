@@ -1,4 +1,5 @@
-import { EXERCISES } from '../config/exercises';
+import { lookup, MUSCLES, type Exercise, type ExerciseId } from '../config/exercises';
+import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak } from '../config/plan';
 import { inOrder } from '../logic/sessions';
 import { DEFAULT_SETTINGS, type AppData, type Settings } from './storage';
 import { SCHEMA_VERSION, type Adjustment, type LoggedSet, type Session, type SkippedExercise } from './types';
@@ -37,19 +38,82 @@ const list = (v: unknown, what: string): Raw[] => {
   need(Array.isArray(v) && v.every(isRaw), what);
   return v;
 };
-const exercise = (v: unknown) => oneOf(v, Object.keys(EXERCISES) as (keyof typeof EXERCISES)[], 'an exercise');
+/** Every exercise in a record must be one this backup knows about. */
+type Known = (v: unknown) => ExerciseId;
+const knownTo = (plan: Plan): Known => {
+  const ids = Object.keys(catalogOf(plan));
+  return (v) => oneOf(v, ids, 'an exercise');
+};
 const variant = (v: unknown) => oneOf(v, ['standard', 'slow-lower', 'further'] as const, 'a variation');
 /** Keeps "not asked" (missing) and "not answered" (null) apart. */
 const pain = (raw: Raw, key: 'painBefore' | 'painAfter' | 'painNextMorning'): Partial<Session> =>
   raw[key] === undefined ? {} : { [key]: raw[key] === null ? null : num(raw[key], 'a pain score', 0, 10) };
 
-function session(raw: Raw): Session {
+const specs = (raw: unknown, exercise: Known): Session['specs'] => {
+  need(isRaw(raw), 'planned sets');
+  return Object.fromEntries(Object.entries(raw).map(([id, v]) => {
+    need(isRaw(v), 'planned sets');
+    return [exercise(id), { sets: num(v.sets, 'planned sets', 1, 20), lo: num(v.lo, 'a rep range', 1, 99), hi: num(v.hi, 'a rep range', 1, 99) }];
+  }));
+};
+
+const tweak = (raw: unknown): Tweak => {
+  need(isRaw(raw), 'an exercise');
+  return {
+    ...(raw.sets === undefined ? {} : { sets: num(raw.sets, 'planned sets', 1, 20) }),
+    ...(raw.lo === undefined ? {} : { lo: num(raw.lo, 'a rep range', 1, 99) }),
+    ...(raw.hi === undefined ? {} : { hi: num(raw.hi, 'a rep range', 1, 99) }),
+    ...(raw.startKg === undefined ? {} : { startKg: num(raw.startKg, 'a weight', 0, 500) }),
+    ...(raw.restSeconds === undefined ? {} : { restSeconds: num(raw.restSeconds, 'a rest time', 0, 900) }),
+  };
+};
+
+const customExercise = (raw: Raw): Exercise => {
+  const cues = raw.cues ?? [];
+  need(Array.isArray(cues) && cues.length <= 20 && cues.every((c) => typeof c === 'string' && c.length < 500), 'an exercise note');
+  need(raw.videoId === undefined || (typeof raw.videoId === 'string' && /^[\w-]{11}$/.test(raw.videoId)), 'a video');
+  const id = text(raw.id, 'an exercise');
+  need(id.startsWith('own-'), 'an exercise');
+  return {
+    id, name: text(raw.name, 'an exercise name'), sets: num(raw.sets, 'planned sets', 1, 20),
+    lo: num(raw.lo, 'a rep range', 1, 99), hi: num(raw.hi, 'a rep range', 1, 99), startKg: num(raw.startKg, 'a weight', 0, 500),
+    restSeconds: num(raw.restSeconds, 'a rest time', 0, 900),
+    ladder: oneOf(raw.ladder, ['dial', 'bodyweight-dial', 'variant', 'fixed'] as const, 'an exercise type'),
+    implements: num(raw.implements, 'an exercise', 1, 2), sides: num(raw.sides, 'an exercise', 1, 2) as 1 | 2,
+    muscle: oneOf(raw.muscle, MUSCLES, 'a muscle'), leg: raw.leg === true, footLoad: raw.footLoad === true,
+    cues: cues as string[], ...(raw.videoId ? { videoId: raw.videoId as string } : {}),
+  };
+};
+
+function plan(raw: unknown): Plan {
+  if (raw === DEFAULT_PLAN) return DEFAULT_PLAN;
+  need(isRaw(raw) && isRaw(raw.tweaks), 'the plan');
+  const custom = list(raw.custom, 'your exercises').map(customExercise);
+  const checked: Plan = {
+    workouts: [], custom,
+    tweaks: Object.fromEntries(Object.entries(raw.tweaks).map(([id, v]) => [id, tweak(v)])),
+    days: [],
+  };
+  const exercise = knownTo(checked);
+  need(Array.isArray(raw.days) && raw.days.length > 0, 'training days');
+  checked.days = raw.days.map((d) => num(d, 'training days', 0, 6));
+  checked.workouts = list(raw.workouts, 'the plan').map((w) => {
+    need(Array.isArray(w.exercises), 'the plan');
+    return { id: text(w.id, 'the plan'), name: text(w.name, 'a workout name'), exercises: w.exercises.map(exercise) };
+  });
+  need(checked.workouts.some((w) => w.exercises.length > 0), 'the plan');
+  return checked;
+}
+
+function session(raw: Raw, exercise: Known): Session {
   const live = raw.live;
   const status = oneOf(raw.status, ['active', 'finished', 'ended', 'rest'] as const, 'a workout');
   need(Array.isArray(raw.exercises), 'a workout');
   return {
-    id: text(raw.id, 'a workout'), workout: oneOf(raw.workout, ['A', 'B'] as const, 'a workout'),
-    exercises: raw.exercises.map(exercise), startedAt: num(raw.startedAt, 'a start time'),
+    id: text(raw.id, 'a workout'), workout: text(raw.workout, 'a workout'),
+    ...(raw.workoutName === undefined ? {} : { workoutName: text(raw.workoutName, 'a workout name') }),
+    exercises: raw.exercises.map(exercise),
+    ...(raw.specs === undefined ? {} : { specs: specs(raw.specs, exercise) }), startedAt: num(raw.startedAt, 'a start time'),
     finishedAt: raw.finishedAt === null ? null : num(raw.finishedAt, 'a finish time'),
     localDate: date(raw.localDate), timeZone: text(raw.timeZone, 'a time zone'),
     ...pain(raw, 'painBefore'), ...pain(raw, 'painAfter'), ...pain(raw, 'painNextMorning'),
@@ -65,14 +129,14 @@ function session(raw: Raw): Session {
   };
 }
 
-const loggedSet = (raw: Raw): LoggedSet => ({
+const loggedSet = (raw: Raw, exercise: Known): LoggedSet => ({
   sessionId: text(raw.sessionId, 'a set'), exerciseId: exercise(raw.exerciseId), n: num(raw.n, 'a set', 1, 20),
   weightKg: num(raw.weightKg, 'a weight', 0, 500), reps: num(raw.reps, 'reps', 0, 999), variant: variant(raw.variant),
   targetReps: num(raw.targetReps, 'a target', 0, 999), suggestedKg: num(raw.suggestedKg, 'a weight', 0, 500),
   localDate: date(raw.localDate), loggedAt: num(raw.loggedAt, 'a time'), updatedAt: num(raw.updatedAt, 'a time'),
 });
 
-function adjustment(raw: Raw): Adjustment {
+function adjustment(raw: Raw, exercise: Known): Adjustment {
   const base = { exerciseId: exercise(raw.exerciseId), createdAt: num(raw.createdAt, 'a time'), localDate: date(raw.localDate) };
   if (oneOf(raw.kind, ['keep', 'set'] as const, 'a choice') === 'keep') return { ...base, kind: 'keep' };
   return {
@@ -89,6 +153,7 @@ function settings(raw: unknown): Settings {
   need(isRaw(s.painLimits), 'pain limits');
   need(Array.isArray(s.plateKg) && Array.isArray(s.legExtensionChecks), 'settings');
   return {
+    plan: plan(s.plan),
     painLimits: {
       reduceFrom: num(s.painLimits.reduceFrom, 'pain limits', 1, 10),
       restFrom: num(s.painLimits.restFrom, 'pain limits', 1, 10),
@@ -118,17 +183,19 @@ export function readBackup(contents: string): BackupPreview {
     throw new BadBackup("That file isn't a backup. Choose the .json file saved from this app.");
   }
   if (!isRaw(raw) || raw.app !== APP) throw new BadBackup("That file isn't a backup from this app.");
-  // Older versions will be brought up to date here, once there are any.
+  // Version 1 had no plan and no `specs`. Leaving those out means the original plan, so nothing needs converting.
   if (num(raw.schemaVersion, 'its version', 1) > SCHEMA_VERSION) {
     throw new BadBackup('That backup is from a newer version of the app. Update the app first, then try again.');
   }
-  const sessions = list(raw.sessions, 'workouts').map(session);
+  const checked = settings(raw.settings);
+  const exercise = knownTo(checked.plan);
+  const sessions = list(raw.sessions, 'workouts').map((s) => session(s, exercise));
   const ids = new Set(sessions.map((s) => s.id));
-  const sets = list(raw.sets, 'sets').map(loggedSet);
+  const sets = list(raw.sets, 'sets').map((s) => loggedSet(s, exercise));
   need(sets.every((s) => ids.has(s.sessionId)), 'a set without a workout');
   const days = inOrder(sessions);
   return {
-    data: { sessions, sets, adjustments: list(raw.adjustments ?? [], 'choices').map(adjustment), settings: settings(raw.settings) },
+    data: { sessions, sets, adjustments: list(raw.adjustments ?? [], 'choices').map((a) => adjustment(a, exercise)), settings: checked },
     sessions: sessions.length, sets: sets.length,
     from: days[0]?.localDate ?? null, to: days.at(-1)?.localDate ?? null,
   };
@@ -141,15 +208,19 @@ const CSV_COLUMNS = [
 
 /** One row for each set, oldest first. */
 export function toCsv(data: AppData): string {
+  const { plan } = data.settings;
+  const catalog = catalogOf(plan);
   const rows = inOrder(data.sessions).flatMap((s) => data.sets
     .filter((x) => x.sessionId === s.id)
     .sort((a, b) => s.exercises.indexOf(a.exerciseId) - s.exercises.indexOf(b.exerciseId)
       || a.exerciseId.localeCompare(b.exerciseId) || a.n - b.n)
     .map((x) => [
-      x.localDate, s.workout, EXERCISES[x.exerciseId].name, x.n, x.weightKg, x.reps,
-      EXERCISES[x.exerciseId].sides === 2 ? 'yes' : 'no', x.variant, x.targetReps, x.suggestedKg,
+      x.localDate, shortName(workoutName(s.workout, plan, s.workoutName)), lookup(catalog, x.exerciseId).name, x.n, x.weightKg, x.reps,
+      lookup(catalog, x.exerciseId).sides === 2 ? 'yes' : 'no', x.variant, x.targetReps, x.suggestedKg,
       s.painBefore ?? '', s.painAfter ?? '', s.painNextMorning ?? '', s.status, s.id,
     ]));
-  const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : String(v));
+  // Names are typed by hand, and a spreadsheet would run one that starts like a formula.
+  const safe = (v: string | number) => (typeof v === 'string' && /^[=+\-@\t]/.test(v) ? `'${v}` : String(v));
+  const cell = (raw: string | number) => (/[",\n]/.test(String(raw)) ? `"${safe(raw).replaceAll('"', '""')}"` : safe(raw));
   return [CSV_COLUMNS, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { EXERCISES, exercisesFor, type ExerciseId } from '../config/exercises';
+import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
+import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, LocalStorage, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
 import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
-import { skipRestForPain } from '../logic/pain';
-import { nextWorkout, SetIndex } from '../logic/sessions';
+import { painSwap, skipRestForPain } from '../logic/pain';
+import { indexOf, nextWorkout, SetIndex } from '../logic/sessions';
 import { nextExercise } from '../logic/workout';
 
 export interface AppState extends AppData {
@@ -129,13 +130,21 @@ export class AppStore {
   startWorkout(painBefore: number, skipped: SkippedExercise[]): Session {
     const history = historyOf(this.state);
     const workout = nextWorkout(history);
+    const { plan, useLegExtension } = this.state.settings;
+    const exercises = exercisesFor(workout, useLegExtension, plan);
+    // Swaps can be chosen later, so their numbers are kept as well.
+    const used = exercises.flatMap((id) => [id, painSwap(id, exercises) ?? id]);
+    const specs = Object.fromEntries([...new Set(used)].map((id) => {
+      const { sets, lo, hi } = lookup(catalogOf(plan), id);
+      return [id, { sets, lo, hi }];
+    }));
     const session: Session = {
-      id: newId(), workout, exercises: exercisesFor(workout, this.state.settings.useLegExtension),
+      id: newId(), workout, workoutName: workoutName(workout, plan), exercises, specs,
       startedAt: Date.now(), finishedAt: null, localDate: localDate(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, painBefore, skipped, status: 'active',
     };
     session.live = {
-      warmedUp: false, restEndsAt: null, restSeconds: 0, current: nextExercise(session, null, new SetIndex([])),
+      warmedUp: false, restEndsAt: null, restSeconds: 0, current: nextExercise(session, null, new SetIndex([], catalogOf(plan))),
     };
     this.apply([{ put: 'session', value: session }]);
     return session;
@@ -172,8 +181,8 @@ export class AppStore {
   finishSet(session: Session, set: Omit<LoggedSet, 'sessionId' | 'localDate' | 'loggedAt' | 'updatedAt'>): void {
     const now = Date.now();
     const value: LoggedSet = { ...set, sessionId: session.id, localDate: session.localDate, loggedAt: now, updatedAt: now };
-    const current = nextExercise(session, set.exerciseId, new SetIndex([...this.state.sets, value]));
-    const restSeconds = EXERCISES[set.exerciseId].restSeconds;
+    const current = nextExercise(session, set.exerciseId, new SetIndex([...this.state.sets, value], this.catalog()));
+    const { restSeconds } = lookup(this.catalog(), set.exerciseId);
     this.apply([
       { put: 'set', value },
       { put: 'session', value: { ...session, live: {
@@ -202,10 +211,12 @@ export class AppStore {
 
   /** Stops at once. What was not done counts as skipped for pain, so stopping costs nothing. */
   stopForPain(session: Session): void {
-    const skipped = skipRestForPain(session, new SetIndex(this.state.sets));
+    const skipped = skipRestForPain(session, indexOf(historyOf(this.state)));
     const any = this.state.sets.some((s) => s.sessionId === session.id);
     this.endWorkout({ ...session, skipped }, any ? 'finished' : 'ended', null);
   }
+
+  private catalog() { return catalogOf(this.state.settings.plan); }
 
   saveSettings(patch: Partial<Settings>): void {
     this.apply([{ put: 'settings', value: { ...this.state.settings, ...patch } }]);
@@ -245,9 +256,13 @@ export const everything = (data: AppData): Change[] => [
 ];
 
 export const historyOf = (s: AppData): History =>
-  ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg });
+  ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg, plan: s.settings.plan });
 
 export const store = new AppStore(new LocalStorage(), browserJournal);
-export const useApp = (): AppState => useSyncExternalStore(store.subscribe, store.get);
+/** Looks up any exercise as it is now. */
+export function useExercise(): (id: ExerciseId) => Exercise {
+  const catalog = catalogOf(useApp().settings.plan);
+  return (id) => lookup(catalog, id);
+}
 
-export type { ExerciseId };
+export const useApp = (): AppState => useSyncExternalStore(store.subscribe, store.get);

@@ -1,16 +1,15 @@
-import { EXERCISES } from '../config/exercises';
 import type { History, LocalDate } from '../data/types';
 import { addDays, weekdayOf, weightText } from './describe';
 import { weekNumber } from './dates';
 import type { Entry, ExerciseState } from './progression';
 import { readyEstimate, statusOf, type Status } from './ready';
-import { countsAsFinished, SetIndex } from './sessions';
+import { countsAsFinished, indexOf } from './sessions';
 
 /** A common estimate of the most that could be lifted once. */
 export const strengthEstimate = (kg: number, reps: number): number => kg * (1 + reps / 30);
 
 const nextText = (state: ExerciseState): string => {
-  const ex = EXERCISES[state.exerciseId];
+  const { ex } = state;
   return state.next && state.next.kg !== state.kg ? weightText(ex, state.next.kg) : 'a harder version';
 };
 
@@ -26,7 +25,7 @@ export function headline(state: ExerciseState): string {
 export function estimateText(state: ExerciseState): string {
   const status = statusOf(state);
   if (status === 'not-started') return 'Your first session will show up here.';
-  if (EXERCISES[state.exerciseId].ladder === 'fixed') return 'This one stays at 10, slow and controlled.';
+  if (state.ex.ladder === 'fixed') return `This one stays at ${state.ex.hi}, slow and controlled.`;
   if (status === 'ready') return 'You earned it. Step up when you next do this one.';
   if (!state.next) return "You're at the top of the ladder.";
   const e = readyEstimate(state);
@@ -54,7 +53,7 @@ export function longTerm(entries: readonly Entry[]): { measure: 'strength' | 're
 export interface Best { label: string; value: string; date: LocalDate }
 
 export function personalBests(state: ExerciseState): Best[] {
-  const ex = EXERCISES[state.exerciseId];
+  const { ex } = state;
   const sets = state.entries.flatMap((e) => e.sets).filter((s) => s.reps > 0);
   if (sets.length === 0 || ex.ladder === 'fixed') return [];
   const bests: Best[] = [];
@@ -78,7 +77,7 @@ export function personalBests(state: ExerciseState): Best[] {
 
 /** Finished sessions in each of the last few weeks, oldest first. */
 export function sessionsPerWeek(history: History, today: LocalDate, weeks = 8): { monday: LocalDate; count: number }[] {
-  const index = new SetIndex(history.sets);
+  const index = indexOf(history);
   const counts = new Map<number, number>();
   for (const s of history.sessions) {
     if (countsAsFinished(s, index)) counts.set(weekNumber(s.localDate), (counts.get(weekNumber(s.localDate)) ?? 0) + 1);

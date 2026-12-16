@@ -1,4 +1,5 @@
-import { EXERCISES, exercisesFor } from '../src/config/exercises';
+import { EXERCISES, lookup } from '../src/config/exercises';
+import { exercisesFor } from '../src/config/plan';
 import { DEFAULT_SETTINGS, type AppData } from '../src/data/storage';
 import type { LoggedSet, Session } from '../src/data/types';
 import { addDays, weekdayOf } from '../src/logic/describe';
@@ -31,7 +32,7 @@ export function simulate(days: number, lastDay: string, seed = 7): AppData {
     for (const exerciseId of exercises) {
       if (skipped.some((k) => k.exerciseId === exerciseId)) continue;
       const { kg, variant, target } = exerciseState({ sessions, sets }, exerciseId, today).suggestion;
-      for (let n = 1; n <= EXERCISES[exerciseId].sets; n++) {
+      for (let n = 1; n <= lookup(EXERCISES, exerciseId).sets; n++) {
         const reps = Math.max(1, target - (random() < 0.16 ? 1 : 0) + (random() < 0.05 ? 1 : 0));
         sets.push({ sessionId: id, exerciseId, n, weightKg: kg, reps, variant, targetReps: target, suggestedKg: kg, localDate: today, loggedAt: at + n, updatedAt: at + n });
       }

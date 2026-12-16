@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { go, useToday } from '../app/hooks';
-import { historyOf, store, useApp } from '../app/store';
-import { EXERCISES, exercisesFor } from '../config/exercises';
+import { historyOf, store, useApp, useExercise } from '../app/store';
+import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
 import { totalXp } from '../game/xp';
-import { addDays, longDate, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
+import { addDays, longDate, minutesFor, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
 import { needsMorningCheck, painPlan, painSkips, painSwap } from '../logic/pain';
 import { exerciseState } from '../logic/progression';
-import { countsAsFinished, finishedToday, nextWorkout, SetIndex } from '../logic/sessions';
+import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/sessions';
 import { streak } from '../logic/streak';
 import { setCounts } from '../logic/workout';
 import { Icon, PainScale, Sheet } from './bits';
@@ -18,6 +18,8 @@ const isIosBrowser = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(di
 
 export function Today() {
   const app = useApp();
+  const { plan } = app.settings;
+  const exercise = useExercise();
   const today = useToday();
   const [pain, setPain] = useState<number | null>(null);
   const [swap, setSwap] = useState(false);
@@ -30,7 +32,7 @@ export function Today() {
     return {
       workout, level: levelFor(totalXp(history)), streak: streak(history, today),
       doneToday: finishedToday(history, today),
-      states: exercisesFor(workout, app.settings.useLegExtension).map((id) => exerciseState(history, id, today)),
+      states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, id, today)),
       rowInstead: exerciseState(history, 'chest-row', today),
     };
   }, [app, today]);
@@ -38,14 +40,16 @@ export function Today() {
   const active = app.sessions.find((s) => s.status === 'active');
   const rested = app.sessions.find((s) => s.status === 'rest' && s.localDate === today);
   const morning = active ? null : needsMorningCheck(app.sessions, today);
-  const plan = pain === null ? null : painPlan(pain, app.sessions, app.settings.painLimits);
-  const skips = plan?.mode === 'reduced' ? painSkips(view.states.map((s) => s.exerciseId)) : [];
+  const advice = pain === null ? null : painPlan(pain, app.sessions, app.settings.painLimits);
+  const ids = view.states.map((s) => s.exerciseId);
+  const skips = advice?.mode === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
+  const name = workoutName(active?.workout ?? view.workout, plan, active?.workoutName);
   const { level, toNext, into } = view.level;
   const weeks = view.streak.weeks;
 
   const begin = () => {
     const skipped = skips.map((s) => {
-      const other = swap ? painSwap(s.exerciseId) : null;
+      const other = swap ? painSwap(s.exerciseId, ids) : null;
       return other ? { ...s, replacedBy: other } : s;
     });
     store.startWorkout(pain!, skipped);
@@ -63,10 +67,10 @@ export function Today() {
         </div>
       </header>
       <div>
-        <h1 className="big">Workout {active?.workout ?? view.workout}</h1>
+        <h1 className={name.length > 11 ? 'big long' : 'big'}>{name}</h1>
         <div className="quiet sub">
-          {view.doneToday && !active ? `Done for today. Next one is ${weekdayName(nextPlannedDay(today))}`
-            : `${view.states.length} exercises, about 45 min`}
+          {view.doneToday && !active ? `Done for today. Next one is ${weekdayName(nextPlannedDay(today, plan.days))}`
+            : `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}, about ${minutesFor(ids.map(exercise))} min`}
           {weeks > 0 && `. ${weeks}-week streak`}
         </div>
         <div className="row gap12 xp-row">
@@ -97,7 +101,7 @@ export function Today() {
         <MorningCheck key={morning.id} id={morning.id} day={morning.localDate} today={today} />
       ) : rested ? (
         <section className="panel stack">
-          <div><strong>Rest day logged</strong><p className="quiet">Your streak is safe this week. Workout {view.workout} will wait.</p></div>
+          <div><strong>Rest day logged</strong><p className="quiet">Your streak is safe this week. {name} will wait.</p></div>
           <button className="btn" onClick={() => store.deleteSession(rested.id)}>Undo rest day</button>
         </section>
       ) : (
@@ -105,33 +109,33 @@ export function Today() {
           <section>
             <PainScale id="pain-before" label="Foot and ankle pain" value={pain} onChange={setPain} />
             <p className="quiet note" role="status">
-              {!plan ? 'Slide or tap to set how it feels right now.'
-                : plan.mode === 'rest' ? 'Best to rest today and get it checked.'
-                : plan.because === 'last-time' ? 'Leg work is off today, because it was sore after last time. You still earn full XP.'
-                : plan.mode === 'reduced' ? 'Leg work is off today. You still earn full XP.'
+              {!advice ? 'Slide or tap to set how it feels right now.'
+                : advice.mode === 'rest' ? 'Best to rest today and get it checked.'
+                : advice.because === 'last-time' ? 'Leg work is off today, because it was sore after last time. You still earn full XP.'
+                : advice.mode === 'reduced' ? 'Leg work is off today. You still earn full XP.'
                 : 'Good to go with the full workout.'}
             </p>
           </section>
-          {plan?.mode !== 'rest' && (
+          {advice?.mode !== 'rest' && (
             <ul className="plan">
               {view.states.map((s, i) => {
                 const off = skips.some((k) => k.exerciseId === s.exerciseId);
-                const other = off ? painSwap(s.exerciseId) : null;
+                const other = off ? painSwap(s.exerciseId, ids) : null;
                 const shown = other && swap ? view.rowInstead : s;
                 return (
                   <li key={s.exerciseId} className={off && shown === s ? 'off' : ''} style={{ animationDelay: `${i * 50}ms` }}>
-                    <span>{EXERCISES[shown.exerciseId].name}</span>
+                    <span>{shown.ex.name}</span>
                     {other ? <button className="chip" onClick={() => setSwap(!swap)}>{swap ? 'Skip it instead' : 'Swap for chest row'}</button>
-                      : <span className="soft">{off ? 'Skipped today' : planText(s.exerciseId, s.suggestion)}</span>}
+                      : <span className="soft">{off ? 'Skipped today' : planText(s.ex, s.suggestion)}</span>}
                   </li>
                 );
               })}
             </ul>
           )}
-          {plan?.mode === 'rest'
+          {advice?.mode === 'rest'
             ? <button className="btn primary" onClick={() => { store.logRestDay(pain!); setPain(null); }}>Log a rest day</button>
-            : <button className="btn primary" disabled={!plan} onClick={() => (view.doneToday ? setAsking(true) : begin())}>
-                {plan ? 'Start workout' : 'Set your pain score to start'}
+            : <button className="btn primary" disabled={!advice} onClick={() => (view.doneToday ? setAsking(true) : begin())}>
+                {advice ? 'Start workout' : 'Set your pain score to start'}
               </button>}
         </>
       )}
@@ -151,7 +155,7 @@ export function Today() {
 
   function countText(id: string): string {
     const session = app.sessions.find((s) => s.id === id)!;
-    const { logged, planned } = setCounts(session, new SetIndex(app.sets));
+    const { logged, planned } = setCounts(session, indexOf(historyOf(app)));
     return `${logged} of ${planned} sets logged.`;
   }
 }
@@ -171,10 +175,11 @@ function MorningCheck({ id, day, today }: { id: string; day: string; today: stri
 }
 
 function WeekStrip({ today }: { today: string }) {
-  const { sessions, sets } = useApp();
-  const index = new SetIndex(sets);
+  const app = useApp();
+  const { sessions, settings: { plan } } = app;
+  const index = indexOf(historyOf(app));
   const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
-  const next = nextPlannedDay(today);
+  const next = nextPlannedDay(today, plan.days);
   return (
     <div className="week">
       {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, i) => {

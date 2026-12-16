@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { store, useApp } from '../app/store';
 import { LEG_EXTENSION_CHECKLIST } from '../config/exercises';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
+import { Icon } from './bits';
 import { DataPanel } from './DataPanel';
 
 export function Settings({ section }: { section?: string }) {
@@ -19,6 +20,11 @@ export function Settings({ section }: { section?: string }) {
   return (
     <main className="page">
       <h1>Settings</h1>
+      <a className="panel row plain setting-link" href="#/plan">
+        <span><strong>Edit workouts</strong><span className="quiet">Exercises, sets, reps and training days</span></span>
+        <Icon name="next" />
+      </a>
+
       <section className="panel stack">
         <h2>Rest timer</h2>
         <label className="row setting">
@@ -56,7 +62,7 @@ function LegExtension() {
   return (
     <section className="panel stack">
       <h2>Leg extension</h2>
-      <p className="quiet">Off until every line is true. It then replaces the side-lying leg raise in Workout B.</p>
+      <p className="quiet">Off until every line is true. It then replaces the side-lying leg raise wherever that is in your workouts.</p>
       {LEG_EXTENSION_CHECKLIST.map((text, i) => (
         <label className="row setting check" key={text}>
           <input type="checkbox" checked={ticked[i]} onChange={(e) => {

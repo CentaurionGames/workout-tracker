@@ -1,8 +1,10 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
-import { adjustmentId, SCHEMA_VERSION, setId, type Adjustment, type LoggedSet, type Session } from './types';
+import { adjustmentId, setId, type Adjustment, type LoggedSet, type Session } from './types';
 
 export interface Settings {
+  plan: Plan;
   painLimits: PainLimits;
   restSound: boolean;
   /** Which safety items have been ticked, in checklist order. */
@@ -13,7 +15,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
+  plan: DEFAULT_PLAN, painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
   useLegExtension: false, plateKg: [], installHintHidden: false,
 };
 
@@ -42,6 +44,9 @@ export interface AppStorage {
   onOutsideChange(listener: () => void): void;
 }
 
+/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. */
+const DB_VERSION = 1;
+
 const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments' } as const;
 const ALL = Object.values(STORES);
 
@@ -52,7 +57,7 @@ export class LocalStorage implements AppStorage {
   constructor(private readonly name = 'workout-tracker') {}
 
   private open(): Promise<IDBPDatabase> {
-    this.db ??= openDB(this.name, SCHEMA_VERSION, {
+    this.db ??= openDB(this.name, DB_VERSION, {
       upgrade(db) {
         for (const store of ALL) db.createObjectStore(store);
       },

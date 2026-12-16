@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, exercisesFor, type ExerciseId } from '../src/config/exercises';
+import { EXERCISES, lookup, type BuiltInId as ExerciseId } from '../src/config/exercises';
+import { exercisesFor } from '../src/config/plan';
 import { exerciseState } from '../src/logic/progression';
 import { day, Log } from './helpers';
 
@@ -170,7 +171,7 @@ describe('special cases', () => {
 describe('the plan', () => {
   it('has 15 sets in each workout', () => {
     for (const w of ['A', 'B'] as const) {
-      expect(exercisesFor(w).reduce((n, id) => n + EXERCISES[id].sets, 0)).toBe(15);
+      expect(exercisesFor(w).reduce((n, id) => n + lookup(EXERCISES, id).sets, 0)).toBe(15);
     }
   });
   it('uses leg extension only when switched on', () => {

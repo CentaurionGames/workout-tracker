@@ -41,7 +41,7 @@ describe('backup', () => {
   it.each([
     ['not json', 'hello'],
     ['another app', '{"app":"other"}'],
-    ['a newer version', toBackup(year).replace('"schemaVersion": 1', '"schemaVersion": 99')],
+    ['a newer version', toBackup(year).replace('"schemaVersion": 2', '"schemaVersion": 99')],
     ['bad reps', toBackup(year).replace(/"reps": \d+/, '"reps": "lots"')],
     ['an unknown exercise', toBackup(year).replace('"exerciseId": "flat-press"', '"exerciseId": "nope"')],
     ['a set with no session', toBackup({ ...year, sessions: year.sessions.slice(1) })],
