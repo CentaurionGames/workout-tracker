@@ -56,7 +56,7 @@ describe('rewards', () => {
       const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i]!, d));
       expect(Math.max(...gaps)).toBeLessThanOrEqual(56);
     }
-  });
+  }, 30_000); // Making up the history is slow, not the app.
   it('are quick to work out for a long history', () => {
     const long = simulate(1500, END);
     const start = performance.now();
