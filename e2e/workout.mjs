@@ -36,7 +36,7 @@ await has('Best to rest today');
 assert.equal(await button('Start workout').count(), 0);
 await setPain('pain-before', 5);
 await has('Leg work is off today');
-await button('Swap for chest row').click();
+await button('Swap for chest-supported row').click();
 await shot('02-pain-5');
 await setPain('pain-before', 0);
 await has('Good to go');

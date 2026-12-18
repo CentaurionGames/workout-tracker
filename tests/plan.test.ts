@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AppStore, historyOf } from '../src/app/store';
-import { catalogOf, DEFAULT_PLAN, exercisesFor, type Plan } from '../src/config/plan';
+import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan, usesThreeDayPlan, type Plan } from '../src/config/plan';
 import { readBackup, toBackup, toCsv } from '../src/data/backup';
 import { DEFAULT_SETTINGS, LocalStorage } from '../src/data/storage';
 import { totalXp, xpBySession } from '../src/game/xp';
 import { nextPlannedDay } from '../src/logic/describe';
-import { addExercise, addWorkout, deleteCustom, isUsable, moveExercise, moveWorkout, originalPlan, removeExercise, removeWorkout, saveCustom, tweakExercise, youtubeId } from '../src/logic/editPlan';
+import { addExercise, addWorkout, deleteCustom, isUsable, moveExercise, moveWorkout, originalPlan, removeExercise, removeWorkout, renameWorkout, saveCustom, tweakExercise, youtubeId } from '../src/logic/editPlan';
 import { exerciseState } from '../src/logic/progression';
 import { nextWorkout } from '../src/logic/sessions';
 import { streak } from '../src/logic/streak';
@@ -109,5 +109,41 @@ describe('an edited plan in use', () => {
   it('refuses a plan naming an unknown exercise', () => {
     const plan = addExercise(DEFAULT_PLAN, 'A', 'nope');
     expect(() => readBackup(toBackup({ sessions: [], sets: [], adjustments: [], settings: { ...DEFAULT_SETTINGS, plan } }))).toThrow();
+  });
+});
+
+describe('the three-day plan', () => {
+  const three = threeDayPlan({ ...tweakExercise(saveCustom(DEFAULT_PLAN, own), 'curl', { sets: 4 }), days: [1, 3, 5, 6] });
+
+  it('keeps the days, changes to exercises and own exercises', () => {
+    expect(three.days).toEqual([1, 3, 5, 6]);
+    expect(three.tweaks.curl).toEqual({ sets: 4 });
+    expect(three.custom).toEqual([own]);
+    expect(usesThreeDayPlan(three)).toBe(true);
+    expect(usesThreeDayPlan(DEFAULT_PLAN)).toBe(false);
+    expect(usesThreeDayPlan(renameWorkout(three, 'C', 'Legs'))).toBe(false);
+  });
+  it('names only exercises that come with the app, and survives a backup', () => {
+    const catalog = catalogOf(DEFAULT_PLAN);
+    for (const w of three.workouts) for (const id of w.exercises) expect(catalog[id], id).toBeDefined();
+    const back = readBackup(toBackup({ sessions: [], sets: [], adjustments: [], settings: { ...DEFAULT_SETTINGS, plan: three } })).data;
+    expect(back.settings.plan).toEqual(three);
+  });
+  it('goes round A, B, C and keeps the past', () => {
+    const log = new Log();
+    log.add(0, 'A', fullWorkout('A'));
+    const h = { ...log.history, plan: three };
+    expect(nextWorkout(h)).toBe('B');
+    log.add(2, 'B', fullWorkout('B'));
+    expect(nextWorkout({ ...log.history, plan: three })).toBe('C');
+    log.add(4, 'C', { curl: { reps: [10, 10] } }, { exercises: ['curl'] });
+    expect(nextWorkout({ ...log.history, plan: three })).toBe('A');
+    expect(xpBySession({ ...log.history, plan: three })).toEqual(xpBySession(log.history));
+  });
+  it('has heavy leg work in one workout only, and arms in all three', () => {
+    const catalog = catalogOf(three);
+    const heavy = three.workouts.filter((w) => w.exercises.some((id) => catalog[id]!.leg && catalog[id]!.footLoad));
+    expect(heavy.map((w) => w.id)).toEqual(['C']);
+    for (const w of three.workouts) expect(w.exercises).toEqual(expect.arrayContaining(['curl', 'triceps-extension']));
   });
 });

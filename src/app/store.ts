@@ -4,7 +4,7 @@ import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, join, keepMarks, LocalStorage, type Marks, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
 import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
-import { painSwap, skipRestForPain } from '../logic/pain';
+import { painSwaps, skipRestForPain } from '../logic/pain';
 import { THIS_DEVICE } from './device';
 import { indexOf, nextWorkout, SetIndex } from '../logic/sessions';
 import { nextExercise } from '../logic/workout';
@@ -151,7 +151,7 @@ export class AppStore {
     const { plan, useLegExtension } = this.state.settings;
     const exercises = exercisesFor(workout, useLegExtension, plan);
     // Swaps can be chosen later, so their numbers are kept as well.
-    const used = exercises.flatMap((id) => [id, painSwap(id, exercises) ?? id]);
+    const used = [...exercises, ...painSwaps(exercises).values()];
     const specs = Object.fromEntries([...new Set(used)].map((id) => {
       const { sets, lo, hi } = lookup(catalogOf(plan), id);
       return [id, { sets, lo, hi }];

@@ -30,6 +30,23 @@ export const DEFAULT_PLAN: Plan = {
   custom: [],
 };
 
+/** Three workouts in turn, so on three days a week each comes round once, and the heavy leg work with it. */
+export const THREE_DAY_WORKOUTS: readonly PlannedWorkout[] = [
+  { id: 'A', name: 'Upper Strength', exercises: ['flat-press', 'one-arm-row', 'glute-bridge', 'lateral-raise', 'curl', 'triceps-extension', 'ab-roller'] },
+  { id: 'B', name: 'Shoulders & Core', exercises: ['incline-press', 'chest-row', 'glute-bridge', 'shoulder-press', 'rear-delt-fly', 'triceps-extension', 'curl', 'dead-bug'] },
+  { id: 'C', name: 'Leg Day', exercises: ['goblet-squat', 'romanian-deadlift', 'incline-press', 'chest-row', 'side-leg-raise', 'lateral-raise', 'curl', 'triceps-extension'] },
+];
+
+/** The owner's days, changes to exercises and own exercises are kept. */
+export const threeDayPlan = (plan: Plan): Plan => ({ ...plan, workouts: THREE_DAY_WORKOUTS.map((w) => ({ ...w, exercises: [...w.exercises] })) });
+
+/** True when the workouts are exactly the three-day ones. */
+export const usesThreeDayPlan = (plan: Plan): boolean =>
+  plan.workouts.length === THREE_DAY_WORKOUTS.length && THREE_DAY_WORKOUTS.every((w, i) => {
+    const x = plan.workouts[i]!;
+    return x.id === w.id && x.name === w.name && x.exercises.join() === w.exercises.join();
+  });
+
 /** The weekly streak needs two sessions, so a plan has at least two days. */
 export const MIN_DAYS = 2;
 

@@ -19,6 +19,10 @@ export const HOW_TO: Record<BuiltInId, HowTo> = {
   'shoulder-press': { videoId: 'WKEl69bIGus', cues: ['Back pad near upright.', 'Press from shoulder height without arching your back.', LIE_BACK] },
   'triceps-extension': { videoId: '4OCln88RJgo', cues: ['Check the plates are locked in.', 'One dumbbell in both hands.', 'Lower behind your head, then straighten.'] },
   'med-ball-twist': { videoId: 'u5BAVLX94uM', cues: ['Sit tall, both feet down.', 'Turn from your ribs, slow and controlled.', 'The video is on the floor; sitting on the bench is fine.'] },
+  'goblet-squat': { videoId: 'N1amQp3mBpw', cues: ['Bench or sturdy chair right behind you. Feet a little wider than hips, flat.', 'Hold one dumbbell upright against your chest. At bodyweight, keep a hand on something solid.', 'Sit back onto the bench, pause, then stand up through your heels.', 'Wobbly? Stop the set. Balance first, weight later.'] },
+  'romanian-deadlift': { videoId: 'hQgFixeXdZo', cues: ['Feet hip-width, flat. Knees soft. A wall nearby is fine.', 'Push your hips back and slide the dumbbells down your thighs, back flat.', 'Stop when your hamstrings stretch, about mid-shin. Stand up by squeezing your glutes.'] },
+  'rear-delt-fly': { videoId: 'iCbVhDNpG-Y', cues: ['Lie chest down on the bench at about 30–45°, as for the chest-supported row.', 'Slight bend in the elbows. Raise the dumbbells out to the sides.', 'Squeeze your shoulder blades, lower slowly. Light is right.'] },
+  'dead-bug': { videoId: 'UIL7VI5_EQg', cues: ['Lie on your back, arms straight up, knees bent at 90° over your hips.', 'Press your lower back into the floor and keep it there.', 'Lower one arm and the opposite leg, then return. Both sides make one rep each side.'] },
   'leg-extension': { cues: ['Roller on your shins, above the ankles.', 'Straighten slowly, then lower slowly.', 'Stop if your foot or ankle aches.'] },
 };
 

@@ -8,7 +8,7 @@ import { levelFor, xpForLevel } from '../game/levels';
 import { CRATES } from '../game/secrets';
 import { occasion, surprisePair } from '../game/show';
 import { addDays, longDate, minutesFor, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
-import { needsMorningCheck, painPlan, painSkips, painSwap } from '../logic/pain';
+import { needsMorningCheck, painPlan, painSkips, painSwaps } from '../logic/pain';
 import { exerciseState } from '../logic/progression';
 import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/sessions';
 import { streak } from '../logic/streak';
@@ -29,7 +29,7 @@ export function Today() {
   const today = useToday();
   const wide = useWide();
   const [pain, setPain] = useState<number | null>(null);
-  const [swap, setSwap] = useState(false);
+  const [swapped, setSwapped] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
 
@@ -40,15 +40,18 @@ export function Today() {
       workout, streak: streak(history, today),
       doneToday: finishedToday(history, today),
       states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, id, today)),
-      rowInstead: exerciseState(history, 'chest-row', today),
     };
+  }, [app, today]);
+  const ids = view.states.map((s) => s.exerciseId);
+  const swaps = useMemo(() => {
+    const history = historyOf(app);
+    return new Map([...painSwaps(ids)].map(([id, other]) => [id, exerciseState(history, other, today)]));
   }, [app, today]);
 
   const active = activeSession(app.sessions);
   const rested = app.sessions.find((s) => s.status === 'rest' && s.localDate === today);
   const morning = active ? null : needsMorningCheck(app.sessions, today);
   const advice = pain === null ? null : painPlan(pain, app.sessions, app.settings.painLimits);
-  const ids = view.states.map((s) => s.exerciseId);
   const skips = advice?.mode === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
   const name = workoutName(active?.workout ?? view.workout, plan, active?.workoutName);
   const index = useMemo(() => indexOf(historyOf(app)), [app]);
@@ -62,8 +65,8 @@ export function Today() {
 
   const begin = () => {
     const skipped = skips.map((s) => {
-      const other = swap ? painSwap(s.exerciseId, ids) : null;
-      return other ? { ...s, replacedBy: other } : s;
+      const other = swapped.has(s.exerciseId) ? swaps.get(s.exerciseId) : undefined;
+      return other ? { ...s, replacedBy: other.exerciseId } : s;
     });
     if (extras && app.settings.surprise) store.saveSettings(surprisePair(shown, journey.sessions));
     store.startWorkout(pain!, skipped);
@@ -151,12 +154,18 @@ export function Today() {
             <ul className="plan" aria-label="Exercises">
               {view.states.map((s, i) => {
                 const off = skips.some((k) => k.exerciseId === s.exerciseId);
-                const other = off ? painSwap(s.exerciseId, ids) : null;
-                const shown = other && swap ? view.rowInstead : s;
+                const other = off ? swaps.get(s.exerciseId) : undefined;
+                const on = other !== undefined && swapped.has(s.exerciseId);
+                const shown = on ? other : s;
+                const flip = () => setSwapped((was) => {
+                  const next = new Set(was);
+                  if (!next.delete(s.exerciseId)) next.add(s.exerciseId);
+                  return next;
+                });
                 return (
-                  <li key={s.exerciseId} className={off && shown === s ? 'off' : ''} style={{ animationDelay: `${i * 50}ms` }}>
+                  <li key={s.exerciseId} className={off && !on ? 'off' : ''} style={{ animationDelay: `${i * 50}ms` }}>
                     <span>{shown.ex.name}</span>
-                    {other ? <button className="chip" onClick={() => setSwap(!swap)}>{swap ? 'Skip it instead' : 'Swap for chest row'}</button>
+                    {other ? <button className="chip" onClick={flip}>{on ? 'Skip it instead' : `Swap for ${other.ex.name.toLowerCase()}`}</button>
                       : <span className="soft">{off ? 'Skipped today' : planText(s.ex, s.suggestion)}</span>}
                   </li>
                 );

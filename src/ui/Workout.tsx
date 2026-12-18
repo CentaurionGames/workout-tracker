@@ -304,9 +304,11 @@ function Keys({ active, onReps, onWeight, onEnter }:
 function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; onDone: () => void }) {
   const app = useApp();
   const exercise = useExercise();
-  // The first push and the first pull that use dumbbells.
-  const firstFor = (...muscles: string[]) => order.find((x) => exercise(x).ladder === 'dial' && muscles.includes(exercise(x).muscle));
-  const easy = [firstFor('chest', 'shoulders'), firstFor('back')].flatMap((x) => x ?? []);
+  // The first push, the first pull and the first standing leg lift that use dumbbells, in workout order.
+  const firstFor = (...muscles: string[]) => order.find((x) => exercise(x).ladder === 'dial' && muscles.includes(exercise(x).muscle)
+    && (exercise(x).muscle !== 'legs' || exercise(x).footLoad));
+  const picked = new Set([firstFor('chest', 'shoulders'), firstFor('back'), firstFor('legs')].flatMap((x) => x ?? []));
+  const easy = order.filter((x) => picked.has(x));
   return (
     <div className="stack grow centre">
       <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged.</p></div>

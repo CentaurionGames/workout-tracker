@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exercisesFor } from '../src/config/plan';
-import { needsMorningCheck, painPlan, painSkips, skipRestForPain } from '../src/logic/pain';
+import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan } from '../src/config/plan';
+import { isOffForPain, needsMorningCheck, painPlan, painSkips, painSwap, painSwaps, skipRestForPain } from '../src/logic/pain';
 import { exerciseState } from '../src/logic/progression';
 import { readyEstimate, statusOf } from '../src/logic/ready';
 import { countsAsFinished, finishedToday, nextWorkout, SetIndex } from '../src/logic/sessions';
@@ -64,6 +64,34 @@ describe('pain check', () => {
   it('turns off leg and foot-load work only', () => {
     expect(painSkips(exercisesFor('A')).map((s) => s.exerciseId)).toEqual(['one-arm-row', 'glute-bridge']);
     expect(painSkips(exercisesFor('B')).map((s) => s.exerciseId)).toEqual(['side-leg-raise']);
+  });
+  it('offers a different seated stand-in for each leg exercise', () => {
+    const three = threeDayPlan(DEFAULT_PLAN);
+    const swapsFor = (id: string) => Object.fromEntries(painSwaps(three.workouts.find((w) => w.id === id)!.exercises));
+    expect(swapsFor('A')).toEqual({ 'one-arm-row': 'chest-row', 'glute-bridge': 'dead-bug' });
+    expect(swapsFor('B')).toEqual({ 'glute-bridge': 'ab-roller' });
+    expect(swapsFor('C')).toEqual({ 'goblet-squat': 'shoulder-press', 'romanian-deadlift': 'rear-delt-fly', 'side-leg-raise': 'dead-bug' });
+    expect(painSwap('one-arm-row', exercisesFor('A'))).toBe('chest-row');
+    expect(painSwap('one-arm-row', ['one-arm-row', 'chest-row'])).toBeNull();
+  });
+  it('never swaps in something that is off for pain itself', () => {
+    const catalog = catalogOf(DEFAULT_PLAN);
+    for (const id of Object.keys(catalog)) {
+      const other = painSwap(id);
+      if (other) expect(isOffForPain(catalog[other]!), `${id} → ${other}`).toBe(false);
+    }
+  });
+  it('keeps a sore leg day about as long as the others, with every swap taken', () => {
+    const three = threeDayPlan(DEFAULT_PLAN);
+    const catalog = catalogOf(three);
+    const soreSets = (id: string) => {
+      const ids = three.workouts.find((w) => w.id === id)!.exercises;
+      const swaps = painSwaps(ids);
+      return ids.flatMap((x) => (isOffForPain(catalog[x]!) ? (swaps.has(x) ? [swaps.get(x)!] : []) : [x]))
+        .reduce((n, x) => n + catalog[x]!.sets, 0);
+    };
+    expect(soreSets('C')).toBeGreaterThanOrEqual(soreSets('A') - 2);
+    expect(soreSets('C')).toBeGreaterThanOrEqual(15);
   });
   it('uses limits changed by the owner', () => {
     expect(painPlan(4, [], { reduceFrom: 5, restFrom: 8, carryOverFrom: 5 }).mode).toBe('full');

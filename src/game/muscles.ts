@@ -9,6 +9,7 @@ const HELPER = 5;
 const HELPERS: Readonly<Record<string, readonly Muscle[]>> = {
   'flat-press': ['arms', 'shoulders'], 'incline-press': ['shoulders', 'arms'], 'one-arm-row': ['arms'], 'chest-row': ['arms'],
   'shoulder-press': ['arms'], 'glute-bridge': ['core'],
+  'goblet-squat': ['core'], 'romanian-deadlift': ['back', 'core'], 'rear-delt-fly': ['back'],
 };
 
 export type Points = Record<Muscle, number>;

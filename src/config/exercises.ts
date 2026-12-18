@@ -1,7 +1,8 @@
 export type BuiltInId =
   | 'flat-press' | 'one-arm-row' | 'glute-bridge' | 'lateral-raise' | 'curl' | 'ab-roller'
   | 'incline-press' | 'chest-row' | 'side-leg-raise' | 'shoulder-press' | 'triceps-extension'
-  | 'med-ball-twist' | 'leg-extension';
+  | 'med-ball-twist' | 'leg-extension'
+  | 'goblet-squat' | 'romanian-deadlift' | 'rear-delt-fly' | 'dead-bug';
 
 /** One that comes with the app, or one the owner has added. */
 export type ExerciseId = BuiltInId | (string & {});
@@ -65,6 +66,11 @@ const ROWS: Exercise[] = [
   define({ id: 'shoulder-press', name: 'Seated shoulder press', muscle: 'shoulders', sets: 2, lo: 8, hi: 12, startKg: 8, restSeconds: 75 }),
   define({ id: 'triceps-extension', name: 'Overhead triceps', muscle: 'arms', sets: 2, lo: 10, hi: 15, startKg: 9.5, restSeconds: 60, implements: 1 }),
   define({ id: 'med-ball-twist', name: 'Medicine ball twist', muscle: 'core', sets: 2, lo: 10, hi: 10, startKg: 7, restSeconds: 60, ladder: 'fixed', implements: 1, sides: 2 }),
+  // Added for the three-day plan.
+  define({ id: 'goblet-squat', name: 'Goblet box squat', muscle: 'legs', sets: 3, lo: 8, hi: 12, startKg: 0, restSeconds: 90, ladder: 'bodyweight-dial', implements: 1, leg: true, footLoad: true }),
+  define({ id: 'romanian-deadlift', name: 'Romanian deadlift', muscle: 'legs', sets: 3, lo: 8, hi: 12, startKg: 8, restSeconds: 90, leg: true, footLoad: true }),
+  define({ id: 'rear-delt-fly', name: 'Rear-delt fly', muscle: 'shoulders', sets: 2, lo: 12, hi: 20, startKg: 3.5, restSeconds: 60 }),
+  define({ id: 'dead-bug', name: 'Dead bug', muscle: 'core', sets: 2, lo: 8, hi: 12, startKg: 0, restSeconds: 60, ladder: 'variant', harderVariant: 'slow-lower', sides: 2 }),
   // Off by default. Settings only allows it once every safety item is ticked.
   define({ id: 'leg-extension', name: 'Leg extension', muscle: 'legs', sets: 2, lo: 10, hi: 15, startKg: 0, restSeconds: 60, ladder: 'plates', implements: 1, leg: true }),
 ];

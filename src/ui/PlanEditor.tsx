@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { go } from '../app/hooks';
 import { store, useApp, useExercise } from '../app/store';
 import { MUSCLES, type Exercise, type ExerciseId, type LadderKind, type Muscle } from '../config/exercises';
-import { catalogOf, MIN_DAYS, type Plan, type PlannedWorkout } from '../config/plan';
+import { catalogOf, MIN_DAYS, threeDayPlan, usesThreeDayPlan, type Plan, type PlannedWorkout } from '../config/plan';
 import { DIAL_KG } from '../config/weights';
 import {
   addExercise, addWorkout, deleteCustom, isUsable, moveExercise, moveWorkout, originalPlan, removeExercise,
@@ -98,6 +98,16 @@ function Overview() {
           })}
         </div>
       </section>
+      {!usesThreeDayPlan(plan) && (
+        <section className="panel stack">
+          <div>
+            <h2>Three-day plan</h2>
+            <p className="quiet">Upper Strength, Shoulders &amp; Core and Leg Day, in turn. Heavy leg work comes round once a week, and chest, back and arms are in every workout. On a sore day, leg work can be swapped for something seated.</p>
+            <p className="quiet small">Replaces your workouts. Your training days, your own exercises and past sessions stay as they are.</p>
+          </div>
+          <button className="btn" onClick={() => save('Three-day plan set up', threeDayPlan(plan))}>Use the three-day plan</button>
+        </section>
+      )}
       <button className="text-link" onClick={() => save('Original plan is back', originalPlan(plan))}>Go back to the original plan</button>
     </Page>
   );

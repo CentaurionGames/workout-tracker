@@ -32,9 +32,30 @@ export function painPlan(
 
 export const isOffForPain = (ex: Exercise): boolean => ex.leg || ex.footLoad;
 
+/** What can be done instead of each exercise that is off for pain, best first. None of these load the feet. */
+const STAND_INS: Readonly<Record<string, readonly ExerciseId[]>> = {
+  'one-arm-row': ['chest-row'],
+  'goblet-squat': ['shoulder-press', 'lateral-raise'],
+  'romanian-deadlift': ['rear-delt-fly', 'chest-row'],
+  'glute-bridge': ['dead-bug', 'ab-roller'],
+  'side-leg-raise': ['dead-bug', 'ab-roller'],
+  'leg-extension': ['dead-bug', 'ab-roller'],
+};
+
+/** The stand-in for each exercise that has one: never one already in the workout, and never the same one twice. */
+export function painSwaps(workout: readonly ExerciseId[]): ReadonlyMap<ExerciseId, ExerciseId> {
+  const taken = new Set(workout);
+  const swaps = new Map<ExerciseId, ExerciseId>();
+  for (const id of workout) {
+    const other = STAND_INS[id]?.find((x) => !taken.has(x));
+    if (other) { swaps.set(id, other); taken.add(other); }
+  }
+  return swaps;
+}
+
 /** What can be done instead of an exercise that is off for pain, unless it is already in the workout. */
 export const painSwap = (id: ExerciseId, workout: readonly ExerciseId[] = []): ExerciseId | null =>
-  (id === 'one-arm-row' && !workout.includes('chest-row') ? 'chest-row' : null);
+  painSwaps(workout.includes(id) ? workout : [...workout, id]).get(id) ?? null;
 
 export const painSkips = (exercises: readonly ExerciseId[], catalog: Catalog = EXERCISES): SkippedExercise[] =>
   exercises.filter((id) => isOffForPain(lookup(catalog, id))).map((exerciseId) => ({ exerciseId, reason: 'pain' }));
