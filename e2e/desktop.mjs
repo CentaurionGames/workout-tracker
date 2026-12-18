@@ -142,7 +142,8 @@ const sessions = page.getByRole('list', { name: 'Sessions' }).getByRole('link');
 await sessions.nth(3).click();
 await page.waitForFunction(() => document.querySelectorAll('.history-list a')[3].getAttribute('aria-current') === 'true');
 await page.locator('.filters').getByLabel('Exercise').selectOption('incline-press');
-await has('Incline press');
+// In the table, not the filter: a closed dropdown's <option> counts as hidden in some browsers (Chrome on Windows).
+await table.getByText('Incline press').first().waitFor({ timeout: 4000 });
 await button('Clear filters').click();
 const count = async () => Number((await page.locator('.found span').innerText()).split(' ')[0]);
 const all = await count();

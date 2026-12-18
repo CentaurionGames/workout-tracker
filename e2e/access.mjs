@@ -182,6 +182,10 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await open('');
   await setPain('pain-before', 1);
   await button('Start workout').click();
+  // The made-up year trains on Mondays, Wednesdays and Fridays, so on those days a workout is already done today.
+  const anyway = button('Start anyway');
+  await anyway.or(button(/Skip warm/)).first().waitFor();
+  if (await anyway.count()) await anyway.click();
   await button(/Skip warm/).click();
   await check('workout, light');
   await button('Finish set 1').click();
