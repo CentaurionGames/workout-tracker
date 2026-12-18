@@ -49,7 +49,7 @@ describe('dial finish', () => {
     const storage = new LocalStorage('before-finishes');
     await storage.save([{ put: 'settings', value: { ...old, restSound: true } as typeof DEFAULT_SETTINGS }]);
     expect((await storage.load()).settings).toEqual({ ...DEFAULT_SETTINGS, restSound: true });
-    const file = JSON.parse(toBackup({ sessions: [], sets: [], adjustments: [], settings: DEFAULT_SETTINGS }));
+    const file = JSON.parse(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: DEFAULT_SETTINGS }));
     for (const f of ['dialFinish', 'theme', 'found', 'seen', 'notes', 'extras', 'title']) delete file.settings[f];
     expect(readBackup(JSON.stringify(file)).data.settings).toEqual(DEFAULT_SETTINGS);
   });

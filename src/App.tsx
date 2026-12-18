@@ -18,6 +18,7 @@ import { Settings } from './ui/Settings';
 import { Side } from './ui/Side';
 import { Today } from './ui/Today';
 import { Workout } from './ui/Workout';
+import { Pushups } from './ui/Pushups';
 
 // For checking how things look while developing. The published app never has it.
 const Preview = import.meta.env.DEV ? lazy(() => import('./ui/Preview')) : null;
@@ -59,6 +60,7 @@ export function App() {
         {table ? <HistoryTable id={id} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
           : page === 'collection' ? <Collection key={id} part={id} />
           : page === 'plan' ? <PlanEditor workoutId={id} />
+          : page === 'pushups' ? <Pushups />
           : page === 'progress' ? <Progress /> : page === 'history' ? <History />
           : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />
           : page === 'session' ? <SessionDetail key={id} id={id} /> : <Today />}

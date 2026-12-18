@@ -83,3 +83,12 @@ export function nextPlannedDay(after: LocalDate, days: readonly number[] = DEFAU
   while (!days.includes(weekdayOf(d))) d = addDays(d, 1);
   return d;
 }
+
+/** The weight to pick up, such as "Two dumbbells at 11.5 kg" or "No weight". */
+export function gearText(ex: Exercise, kg: number): string {
+  if (kg === 0) return ex.ladder === 'plates' ? 'No added weight' : 'No weight';
+  if (ex.ladder === 'plates') return `${kg} kg of plates`;
+  if (ex.ladder === 'fixed') return ex.id === 'med-ball-twist' ? `The ${kg} kg ball` : `${kg} kg`;
+  if (ex.implements === 2) return `Two dumbbells at ${kg} kg`;
+  return ex.id === 'glute-bridge' ? `One dumbbell at ${kg} kg, across your hips` : `One dumbbell at ${kg} kg`;
+}

@@ -88,8 +88,8 @@ describe('an edited plan in use', () => {
     expect(s.exercises).toContain(own.id);
     expect(s.specs?.curl?.sets).toBe(4);
     store.finishSet(s, { exerciseId: own.id, n: 1, weightKg: 5, reps: 12, variant: 'standard', targetReps: 12, suggestedKg: 5 });
-    const { sessions, sets, adjustments, settings } = store.get();
-    const data = { sessions, sets, adjustments, settings };
+    const { sessions, sets, adjustments, pushups, settings } = store.get();
+    const data = { sessions, sets, adjustments, pushups, settings };
     const back = readBackup(toBackup(data)).data;
     // A backup drops any rest timer that was running, and which device it was on.
     expect(back.sessions).toEqual(sessions.map(({ device: _, ...x }) => ({ ...x, live: { ...x.live, restEndsAt: null, restSeconds: 0 } })));
@@ -108,7 +108,7 @@ describe('an edited plan in use', () => {
   });
   it('refuses a plan naming an unknown exercise', () => {
     const plan = addExercise(DEFAULT_PLAN, 'A', 'nope');
-    expect(() => readBackup(toBackup({ sessions: [], sets: [], adjustments: [], settings: { ...DEFAULT_SETTINGS, plan } }))).toThrow();
+    expect(() => readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: { ...DEFAULT_SETTINGS, plan } }))).toThrow();
   });
 });
 
@@ -126,7 +126,7 @@ describe('the three-day plan', () => {
   it('names only exercises that come with the app, and survives a backup', () => {
     const catalog = catalogOf(DEFAULT_PLAN);
     for (const w of three.workouts) for (const id of w.exercises) expect(catalog[id], id).toBeDefined();
-    const back = readBackup(toBackup({ sessions: [], sets: [], adjustments: [], settings: { ...DEFAULT_SETTINGS, plan: three } })).data;
+    const back = readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: { ...DEFAULT_SETTINGS, plan: three } })).data;
     expect(back.settings.plan).toEqual(three);
   });
   it('goes round A, B, C and keeps the past', () => {

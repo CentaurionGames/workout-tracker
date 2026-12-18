@@ -12,7 +12,8 @@ import { kgLifted } from '../game/journey';
 import { RECITAL } from '../game/secrets';
 import { occasion } from '../game/show';
 import { setId, type LoggedSet, type Session } from '../data/types';
-import { reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
+import { setupOf } from '../config/howto';
+import { gearText, reasonText, unitText, VARIANT_CUE, warmUpKg, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
 import { exerciseState } from '../logic/progression';
 import { indexOf, type SetIndex } from '../logic/sessions';
@@ -159,6 +160,8 @@ function ActiveWorkout({ session }: { session: Session }) {
   const declinable = !edited && logged.length === 0
     && (suggestion.kg !== state.kg || suggestion.variant !== state.variant);
   const atSuggestion = numbers.kg === suggestion.kg && numbers.variant === suggestion.variant;
+  // Resting before a new exercise: say what to set up, so it is ready when the rest ends.
+  const upNext = resting && logged.length === 0 ? [`${gearText(ex, numbers.kg)}.`, setupOf(ex)].filter(Boolean).join(' ') : null;
 
   const save = () => {
     if (app.settings.restSound) prepareSound();
@@ -201,8 +204,9 @@ function ActiveWorkout({ session }: { session: Session }) {
           {undo && <button className="chip" onClick={takeBack}>Undo set</button>}
         </div>
         <p className="reason">
-          {reasonText(state)}{numbers.variant !== 'standard' && ` ${VARIANT_CUE[numbers.variant]}`}
-          {declinable && (
+          {upNext ? <><strong className="get-ready">Get ready:</strong> {upNext}</>
+            : <>{reasonText(state)}{numbers.variant !== 'standard' && ` ${VARIANT_CUE[numbers.variant]}`}</>}
+          {declinable && !upNext && (
             <button className="text-link inline" onClick={() => choose(atSuggestion
               ? { kg: state.kg, variant: state.variant, reps: state.target }
               : { kg: suggestion.kg, variant: suggestion.variant, reps: suggestion.target })}>
@@ -230,7 +234,7 @@ function ActiveWorkout({ session }: { session: Session }) {
             <button className="round right" aria-label="Heavier" onClick={() => turn(1)}><Icon name="plus" size={26} /></button>
           </>
         )}
-        <div className="sr" aria-live="polite">{resting ? 'Resting. ' : n === null ? '' : `Set ${n}. `}{numbers.kg ? `${numbers.kg} kg` : 'Bodyweight'}, {numbers.reps} reps</div>
+        <div className="sr" aria-live="polite">{resting ? `Resting. ${upNext ? `Next, ${ex.name}. ` : ''}` : n === null ? '' : `Set ${n}. `}{numbers.kg ? `${numbers.kg} kg` : 'Bodyweight'}, {numbers.reps} reps</div>
       </div>
 
       <div className="row">

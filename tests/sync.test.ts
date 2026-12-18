@@ -82,6 +82,16 @@ describe('sync', () => {
     await settled(phone, mac);
   });
 
+  it('shows pushups on the other device, and a removed set goes from both', async () => {
+    const account = new Account();
+    const [phone, mac] = [await device(account), await device(account)];
+    const p = phone.store.logPushups('floor', 15);
+    await vi.waitFor(() => expect(mac.store.get().pushups.map((x) => x.reps)).toEqual([15]));
+    mac.store.edit('Removed', [{ remove: 'pushup', id: p.id }]);
+    await vi.waitFor(() => expect(phone.store.get().pushups).toEqual([]));
+    await settled(phone, mac);
+  });
+
   it('keeps a whole offline workout, through a force close, and sends it later', async () => {
     const account = new Account();
     const [phone, mac] = [await device(account), await device(account)];

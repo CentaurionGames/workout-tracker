@@ -109,6 +109,7 @@ await button('+15 s').click();
 await button("I'm ready").click();
 await button('Finish set 3').click();
 await has('One-arm row');
+await has('Get ready: One dumbbell at 9.5 kg. Bench flat.');
 await pause(600);
 await shot('08-next-exercise');
 

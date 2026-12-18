@@ -3,7 +3,7 @@ import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, join, keepMarks, LocalStorage, type Marks, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
-import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type Session, type SkippedExercise } from '../data/types';
+import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type PushupSet, type PushupStyle, type Session, type SkippedExercise } from '../data/types';
 import { painSwaps, skipRestForPain } from '../logic/pain';
 import { THIS_DEVICE } from './device';
 import { indexOf, nextWorkout, SetIndex } from '../logic/sessions';
@@ -27,7 +27,7 @@ const newId = (): string =>
 
 export class AppStore {
   private state: AppState = {
-    ready: false, error: null, undo: null, sessions: [], sets: [], adjustments: [], settings: DEFAULT_SETTINGS,
+    ready: false, error: null, undo: null, sessions: [], sets: [], adjustments: [], pushups: [], settings: DEFAULT_SETTINGS,
   };
   private listeners = new Set<() => void>();
   /** Sent to storage but not confirmed, oldest first. */
@@ -79,24 +79,26 @@ export class AppStore {
     // Undoing or editing a setting must not take back something earned in the meantime. A restored backup starts afresh.
     const fresh = wanted.some((c) => 'clear' in c);
     const changes = wanted.map((c): Change => (!fresh && 'put' in c && c.put === 'settings' ? { ...c, value: keepMarks(this.state.settings, c.value) } : c));
-    let { sessions, sets, settings, adjustments } = this.state;
+    let { sessions, sets, settings, adjustments, pushups } = this.state;
     for (const c of changes) {
       if ('clear' in c) {
-        [sessions, sets, adjustments, settings] = [[], [], [], DEFAULT_SETTINGS];
+        [sessions, sets, adjustments, pushups, settings] = [[], [], [], [], DEFAULT_SETTINGS];
       } else if ('remove' in c) {
         if (c.remove === 'adjustment') adjustments = adjustments.filter((a) => adjustmentId(a) !== c.id);
+        else if (c.remove === 'pushup') pushups = pushups.filter((p) => p.id !== c.id);
         else if (c.remove === 'session') sessions = sessions.filter((s) => s.id !== c.id);
         else sets = sets.filter((s) => setId(s) !== c.id);
       } else if (c.put === 'session') sessions = [...sessions.filter((s) => s.id !== c.value.id), c.value];
       else if (c.put === 'set') sets = [...sets.filter((s) => setId(s) !== setId(c.value)), c.value];
       else if (c.put === 'adjustment') adjustments = [...adjustments.filter((a) => adjustmentId(a) !== adjustmentId(c.value)), c.value];
+      else if (c.put === 'pushup') pushups = [...pushups.filter((p) => p.id !== c.value.id), c.value];
       else settings = c.value;
     }
     const entry = { changes, saved: false };
     this.pending.push(entry);
     this.revision++;
     this.writeJournal();
-    this.set({ sessions, sets, settings, adjustments, undo: null });
+    this.set({ sessions, sets, settings, adjustments, pushups, undo: null });
     void this.send(changes, [entry]);
   }
 
@@ -240,6 +242,14 @@ export class AppStore {
     this.endWorkout({ ...session, skipped }, any ? 'finished' : 'ended', null);
   }
 
+  /** A set of pushups, done any time and kept apart from the workouts. It can be taken back. */
+  logPushups(style: PushupStyle, reps: number, today = localDate()): PushupSet {
+    const now = Date.now();
+    const value: PushupSet = { id: newId(), style, reps, localDate: today, loggedAt: now, updatedAt: now };
+    this.edit(`${reps} ${reps === 1 ? 'pushup' : 'pushups'} logged`, [{ put: 'pushup', value }]);
+    return value;
+  }
+
   private catalog() { return catalogOf(this.state.settings.plan); }
 
   /** Notes that something has been earned or looked at. Does nothing if it already was. */
@@ -270,6 +280,11 @@ function inverse(now: AppData, changes: readonly Change[]): Change[] {
       const value = now.sessions.find((s) => s.id === id);
       return [value ? { put: 'session', value } : { remove: 'session', id }];
     }
+    if (kind === 'pushup') {
+      const id = 'remove' in c ? c.id : (c.value as PushupSet).id;
+      const value = now.pushups.find((p) => p.id === id);
+      return [value ? { put: 'pushup', value } : { remove: 'pushup', id }];
+    }
     if (kind === 'set') {
       const id = 'remove' in c ? c.id : setId(c.value as LoggedSet);
       const value = now.sets.find((s) => setId(s) === id);
@@ -287,6 +302,7 @@ export const everything = (data: AppData): Change[] => [
   ...data.sessions.map((value) => ({ put: 'session' as const, value })),
   ...data.sets.map((value) => ({ put: 'set' as const, value })),
   ...data.adjustments.map((value) => ({ put: 'adjustment' as const, value })),
+  ...data.pushups.map((value) => ({ put: 'pushup' as const, value })),
   { put: 'settings', value: data.settings },
 ];
 

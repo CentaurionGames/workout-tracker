@@ -32,7 +32,7 @@ export const signIn = (email: string, password: string) => signInWithEmailAndPas
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 export const leave = () => signOut(auth);
 
-const COLLECTIONS = ['sessions', 'sets', 'adjustments'] as const;
+const COLLECTIONS = ['sessions', 'sets', 'adjustments', 'pushups'] as const;
 /**
  * The server's times are not strictly in the order that changes become visible, so each start looks
  * back a little. Seeing a record twice is harmless.
@@ -118,7 +118,7 @@ export function firestoreRemote(uid: string): Remote {
 
     listen(since, onDocs, onError) {
       const from = Timestamp.fromMillis(Math.max(0, since - LOOK_BACK_MS));
-      // Nothing counts as caught up until all four have answered, as they share one position.
+      // Nothing counts as caught up until all of them have answered, as they share one position.
       const waiting = new Set<string>([...COLLECTIONS, 'settings']);
       let early: SyncDoc[] = [];
       let latest = since;

@@ -33,3 +33,26 @@ export const FOOT_NOTES: readonly string[] = [
   'Feet flat or braced through your heels. Never push through your toes.',
   'If the video shows a different foot position, follow these cues.',
 ];
+
+/** What to get ready while resting before an exercise, apart from the weight. */
+export const SETUP: Record<BuiltInId, string> = {
+  'flat-press': 'Bench flat.',
+  'one-arm-row': 'Bench flat.',
+  'glute-bridge': 'A mat on the floor.',
+  'lateral-raise': 'Sit on the bench.',
+  curl: 'Sit on the bench.',
+  'ab-roller': 'Ab roller, and something soft to kneel on.',
+  'incline-press': 'Back pad at 30–45°.',
+  'chest-row': 'Back pad at 30–45°.',
+  'side-leg-raise': 'A mat on the floor.',
+  'shoulder-press': 'Back pad near upright.',
+  'triceps-extension': 'Sit on the bench. Check the plates are locked in.',
+  'med-ball-twist': 'Sit on the bench.',
+  'goblet-squat': 'Bench or sturdy chair right behind you.',
+  'romanian-deadlift': 'Room to stand, with a wall nearby.',
+  'rear-delt-fly': 'Back pad at 30–45°, to lie chest down.',
+  'dead-bug': 'A mat on the floor.',
+  'leg-extension': 'The leg extension, with your plates.',
+};
+
+export const setupOf = (ex: Exercise): string => (SETUP as Record<string, string>)[ex.id] ?? '';

@@ -102,3 +102,17 @@ export const adjustmentId = (a: Adjustment): string => `${a.exerciseId}_${a.crea
 /** Fixed ids, so saving the same set twice can never make a duplicate. */
 export const setId = (s: Pick<LoggedSet, 'sessionId' | 'exerciseId' | 'n'>): string =>
   `${s.sessionId}_${s.exerciseId}_${s.n}`;
+
+/** Kneeling pushups, from easiest to hardest. None of them need the toes. */
+export const PUSHUP_STYLES = ['bench', 'floor', 'slow', 'close', 'pause'] as const;
+export type PushupStyle = (typeof PUSHUP_STYLES)[number];
+
+/** One set of pushups, logged whenever the owner feels like it. Apart from the workouts. */
+export interface PushupSet {
+  id: string;
+  style: PushupStyle;
+  reps: number;
+  localDate: LocalDate;
+  loggedAt: number;
+  updatedAt: number;
+}

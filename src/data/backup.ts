@@ -3,13 +3,13 @@ import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak 
 import { inOrder } from '../logic/sessions';
 import { finishOf } from '../config/finishes';
 import { DEFAULT_SETTINGS, type AppData, type Marks, type Settings } from './storage';
-import { SCHEMA_VERSION, type Adjustment, type LoggedSet, type Session, type SkippedExercise } from './types';
+import { PUSHUP_STYLES, SCHEMA_VERSION, type Adjustment, type LoggedSet, type PushupSet, type Session, type SkippedExercise } from './types';
 
 const APP = 'workout-tracker';
 
 export const toBackup = (data: AppData, now = new Date()): string => JSON.stringify({
   app: APP, schemaVersion: SCHEMA_VERSION, exportedAt: now.toISOString(),
-  sessions: data.sessions, sets: data.sets, adjustments: data.adjustments, settings: data.settings,
+  sessions: data.sessions, sets: data.sets, adjustments: data.adjustments, pushups: data.pushups, settings: data.settings,
 }, null, 1);
 
 type Raw = Record<string, unknown>;
@@ -149,6 +149,11 @@ function adjustment(raw: Raw, exercise: Known): Adjustment {
   };
 }
 
+const pushup = (raw: Raw): PushupSet => ({
+  id: text(raw.id, 'pushups'), style: oneOf(raw.style, PUSHUP_STYLES, 'pushups'), reps: num(raw.reps, 'pushups', 1, 999),
+  localDate: date(raw.localDate), loggedAt: num(raw.loggedAt, 'a time'), updatedAt: num(raw.updatedAt, 'a time'),
+});
+
 const word = (v: unknown, usual: string): string => (typeof v === 'string' && /^[a-z-]{1,40}$/.test(v) ? v : usual);
 const marks = (v: unknown): Marks => {
   need(isRaw(v), 'your collection');
@@ -208,7 +213,11 @@ export function readBackup(contents: string): BackupPreview {
   need(sets.every((s) => ids.has(s.sessionId)), 'a set without a workout');
   const days = inOrder(sessions);
   return {
-    data: { sessions, sets, adjustments: list(raw.adjustments ?? [], 'choices').map((a) => adjustment(a, exercise)), settings: checked },
+    data: {
+      sessions, sets, adjustments: list(raw.adjustments ?? [], 'choices').map((a) => adjustment(a, exercise)),
+      // Backups from before pushups have none.
+      pushups: list(raw.pushups ?? [], 'pushups').map(pushup), settings: checked,
+    },
     sessions: sessions.length, sets: sets.length,
     from: days[0]?.localDate ?? null, to: days.at(-1)?.localDate ?? null,
   };

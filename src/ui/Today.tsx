@@ -18,6 +18,7 @@ import { stars } from './Collection';
 import { Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
+import { PushupCard } from './Pushups';
 import { SyncLine } from './SyncPanel';
 
 const isIosBrowser = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
@@ -192,6 +193,7 @@ export function Today() {
           {view.states.map((s) => <li key={s.exerciseId}><span>{s.ex.name}</span><span className="soft">{planText(s.ex, s.suggestion)}</span></li>)}
         </ul>
       )}
+      {!active && <PushupCard />}
       <PainHelp />
       {!wide && <SyncLine />}
 

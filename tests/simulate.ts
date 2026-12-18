@@ -41,5 +41,5 @@ export function simulate(days: number, lastDay: string, seed = 7): AppData {
     }
     sessions.push({ ...base, exercises, skipped, status: 'finished', painAfter: Math.min(10, painBefore + (random() < 0.1 ? 2 : 0)), painNextMorning: Math.floor(random() * 3) });
   }
-  return { sessions, sets, adjustments: [], settings: DEFAULT_SETTINGS };
+  return { sessions, sets, adjustments: [], pushups: [], settings: DEFAULT_SETTINGS };
 }

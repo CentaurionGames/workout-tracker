@@ -136,6 +136,7 @@ input[type=range].unset::-webkit-slider-thumb { border-color: #59636E; backgroun
 .title { animation: slide-in .45s var(--glide); }
 .aim { min-height: 44px; gap: 10px; }
 .reason { min-height: 40px; font-size: 15px; line-height: 1.3; color: var(--soft); }
+.get-ready { color: var(--text); }
 .dial-area { position: relative; height: calc(var(--dial) + 14px); flex: none; }
 .dial {
   --u: calc(var(--dial) / 300); position: absolute; left: calc(50% - var(--dial) / 2); top: 0; width: var(--dial); height: var(--dial); border-radius: 50%;
@@ -218,6 +219,7 @@ input[type=range].unset::-webkit-slider-thumb { border-color: #59636E; backgroun
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; text-align: center; }
 .bar-n { font-weight: 600; font-size: 14px; display: block; height: 20px; } .bar-track { height: 72px; border-radius: 4px 4px 0 0; overflow: hidden; border-bottom: 1px solid var(--edge-low); }
 .bar-track div { height: 100%; border-radius: 4px 4px 0 0; background: var(--mute); transform-origin: 0 100%; transition: transform .5s var(--glide); }
+.target-track { position: relative; } .target-line { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--edge); z-index: 1; }
 .bars .now .bar-track div { background: linear-gradient(180deg, var(--bar-end), var(--blue)); } .bar-label { white-space: pre-line; line-height: 1.2; font-size: 12px; color: var(--quiet); display: block; margin-top: 5px; }
 .rows li { border-bottom: 1px solid var(--hair); }
 .rows li > a, .rows li:not(:has(a)) { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 8px; min-height: 46px; }
@@ -272,7 +274,7 @@ input.switch:checked { background: var(--blue); } input.switch:checked::after { 
 .day.pick { width: 44px; height: 44px; border-radius: 22px; border: 2px solid var(--edge-low); background: none; margin: 0 auto; padding: 0; color: var(--quiet); }
 .day.pick.done { background: var(--fill); border-color: var(--fill); color: var(--on-theme); } .day.pick:disabled { cursor: default; }
 .field { width: 100%; color: var(--text); } .field.short { width: 90px; } textarea.field { padding: 10px 12px; resize: vertical; line-height: 1.4; }
-.setting select { max-width: 60%; } .setting select:disabled, .field:disabled { opacity: .6; }
+.setting select { max-width: 60%; } .pushups .setting select { max-width: none; flex: 1; min-width: 0; } .setting select:disabled, .field:disabled { opacity: .6; }
 input.field[type=date] { width: auto; }
 dialog .setting { flex-shrink: 0; } textarea.field { font: inherit; line-height: 1.4; min-height: 88px; }
 .sync-line { text-align: center; font-size: 14px; } .sync-line a { display: inline-flex; align-items: center; min-height: 44px; }

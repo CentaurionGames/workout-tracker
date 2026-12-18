@@ -2,7 +2,7 @@ import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { DEFAULT_FINISH } from '../config/finishes';
 import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
-import { adjustmentId, setId, type Adjustment, type LocalDate, type LoggedSet, type Session } from './types';
+import { adjustmentId, setId, type Adjustment, type LocalDate, type LoggedSet, type PushupSet, type Session } from './types';
 
 /** Things that have happened, and when. Only ever added to, on every device. */
 export type Marks = Record<string, LocalDate>;
@@ -60,6 +60,7 @@ export interface AppData {
   sessions: Session[];
   sets: LoggedSet[];
   adjustments: Adjustment[];
+  pushups: PushupSet[];
   settings: Settings;
 }
 
@@ -68,7 +69,8 @@ export type Change =
   | { put: 'set'; value: LoggedSet }
   | { put: 'settings'; value: Settings }
   | { put: 'adjustment'; value: Adjustment }
-  | { remove: 'session' | 'set' | 'adjustment'; id: string }
+  | { put: 'pushup'; value: PushupSet }
+  | { remove: 'session' | 'set' | 'adjustment' | 'pushup'; id: string }
   /** Empties everything. Used just before restoring a backup, in the same save. */
   | { clear: 'all' };
 
@@ -91,10 +93,10 @@ export interface SyncDoc {
   editedAt: number;
 }
 
-/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. 2 added the stores for syncing. */
-const DB_VERSION = 2;
+/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. 2 added the stores for syncing, 3 pushups. */
+const DB_VERSION = 3;
 
-const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments' } as const;
+const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments', pushup: 'pushups' } as const;
 const DATA = Object.values(STORES);
 /**
  * outbox: keys of records the account does not have yet.
@@ -130,8 +132,9 @@ export class LocalStorage implements AppStorage {
   private open(): Promise<IDBPDatabase> {
     this.db ??= openDB(this.name, DB_VERSION, {
       upgrade(db, from) {
-        if (from < 1) for (const store of DATA) db.createObjectStore(store);
+        if (from < 1) for (const store of DATA.filter((s) => s !== 'pushups')) db.createObjectStore(store);
         if (from < 2) for (const store of SYNC) db.createObjectStore(store);
+        if (from < 3) db.createObjectStore('pushups');
       },
       blocking: () => this.close(),
       terminated: () => { this.db = null; },
@@ -158,11 +161,11 @@ export class LocalStorage implements AppStorage {
   load(): Promise<AppData> {
     return this.attempt(async (db) => {
       const tx = db.transaction(DATA);
-      const [sessions, sets, adjustments, settings] = await Promise.all([
+      const [sessions, sets, adjustments, pushups, settings] = await Promise.all([
         tx.objectStore('sessions').getAll(), tx.objectStore('sets').getAll(),
-        tx.objectStore('adjustments').getAll(), tx.objectStore('settings').get('main'),
+        tx.objectStore('adjustments').getAll(), tx.objectStore('pushups').getAll(), tx.objectStore('settings').get('main'),
       ]);
-      return { sessions, sets, adjustments, settings: { ...DEFAULT_SETTINGS, ...settings } };
+      return { sessions, sets, adjustments, pushups, settings: { ...DEFAULT_SETTINGS, ...settings } };
     });
   }
 
@@ -337,5 +340,6 @@ function keyOf(change: Extract<Change, { put: string }>): string {
     case 'set': return setId(change.value);
     case 'settings': return 'main';
     case 'adjustment': return adjustmentId(change.value);
+    case 'pushup': return change.value.id;
   }
 }
