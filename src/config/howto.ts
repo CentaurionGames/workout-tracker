@@ -23,6 +23,9 @@ export const HOW_TO: Record<BuiltInId, HowTo> = {
   'romanian-deadlift': { videoId: 'hQgFixeXdZo', cues: ['Feet hip-width, flat. Knees soft. A wall nearby is fine.', 'Push your hips back and slide the dumbbells down your thighs, back flat.', 'Stop when your hamstrings stretch, about mid-shin. Stand up by squeezing your glutes.'] },
   'rear-delt-fly': { videoId: 'iCbVhDNpG-Y', cues: ['Lie chest down on the bench at about 30–45°, as for the chest-supported row.', 'Slight bend in the elbows. Raise the dumbbells out to the sides.', 'Squeeze your shoulder blades, lower slowly. Light is right.'] },
   'dead-bug': { videoId: 'UIL7VI5_EQg', cues: ['Lie on your back, arms straight up, knees bent at 90° over your hips.', 'Press your lower back into the floor and keep it there.', 'Lower one arm and the opposite leg, then return. Both sides make one rep each side.'] },
+  'triceps-kickback': { videoId: 'NQETKe1P2UE', cues: ['Lie chest down on the bench at about 30–45°, as for the chest-supported row.', 'Upper arms by your sides, level with your body, and keep them still.', 'Straighten your arms behind you without snapping them, then lower slowly. Light is right.'] },
+  'close-grip-press': { videoId: 'U0nVKVnTbEA', cues: ['Palms facing each other, dumbbells close together over your chest.', 'Lower slowly with your elbows close to your sides.', 'Press up without snapping your elbows straight. Stop before a rep you might miss.', LIE_BACK] },
+  'floor-press': { videoId: 'lzbfnok3aH0', cues: ['Lie on the floor, knees bent, palms facing each other.', 'Lower slowly, elbows close to your sides, until your upper arms rest on the floor.', 'Pause, then press up without snapping your elbows straight.', LIE_BACK] },
   'leg-extension': { cues: ['Roller on your shins, above the ankles.', 'Straighten slowly, then lower slowly.', 'Stop if your foot or ankle aches.'] },
 };
 
@@ -52,6 +55,9 @@ export const SETUP: Record<BuiltInId, string> = {
   'romanian-deadlift': 'Room to stand, with a wall nearby.',
   'rear-delt-fly': 'Back pad at 30–45°, to lie chest down.',
   'dead-bug': 'A mat on the floor.',
+  'triceps-kickback': 'Back pad at 30–45°, to lie chest down.',
+  'close-grip-press': 'Bench flat.',
+  'floor-press': 'A mat on the floor.',
   'leg-extension': 'The leg extension, with your plates.',
 };
 

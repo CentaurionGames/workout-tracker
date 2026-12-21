@@ -102,7 +102,7 @@ function Overview() {
         <section className="panel stack">
           <div>
             <h2>Three-day plan</h2>
-            <p className="quiet">Upper Strength, Shoulders &amp; Core and Leg Day, in turn. Heavy leg work comes round once a week, and chest, back and arms are in every workout. On a sore day, leg work can be swapped for something seated.</p>
+            <p className="quiet">Upper Strength, Shoulders &amp; Core and Leg Day, in turn. Heavy leg work comes round once a week, and chest, back and arms are in every workout. Triceps come up twice a week, as kickbacks. On a sore day, leg work can be swapped for something seated.</p>
             <p className="quiet small">Replaces your workouts. Your training days, your own exercises and past sessions stay as they are.</p>
           </div>
           <button className="btn" onClick={() => save('Three-day plan set up', threeDayPlan(plan))}>Use the three-day plan</button>

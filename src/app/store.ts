@@ -147,11 +147,11 @@ export class AppStore {
     if (this.state.undo) this.set({ undo: null });
   };
 
-  startWorkout(painBefore: number, skipped: SkippedExercise[]): Session {
+  startWorkout(painBefore: number, skipped: SkippedExercise[], instead: ReadonlyMap<ExerciseId, ExerciseId> = new Map()): Session {
     const history = historyOf(this.state);
     const workout = nextWorkout(history);
     const { plan, useLegExtension } = this.state.settings;
-    const exercises = exercisesFor(workout, useLegExtension, plan);
+    const exercises = exercisesFor(workout, useLegExtension, plan).map((id) => instead.get(id) ?? id);
     // Swaps can be chosen later, so their numbers are kept as well.
     const used = [...exercises, ...painSwaps(exercises).values()];
     const specs = Object.fromEntries([...new Set(used)].map((id) => {

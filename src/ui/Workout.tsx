@@ -4,7 +4,7 @@ import { journeyOf, useRewards } from '../app/rewards';
 import { playClick, playRestOver, prepareSound } from '../app/sound';
 import { activeSession, isElsewhere } from '../app/device';
 import { historyOf, store, useApp, useExercise } from '../app/store';
-import type { ExerciseId, Variant } from '../config/exercises';
+import { swapOptions, type ExerciseId, type Variant } from '../config/exercises';
 import { finishOf } from '../config/finishes';
 import { workoutName } from '../config/plan';
 import { BossArt } from '../game/art';
@@ -18,7 +18,7 @@ import { ladderFor } from '../logic/ladder';
 import { exerciseState } from '../logic/progression';
 import { indexOf, type SetIndex } from '../logic/sessions';
 import { nextExercise, nextSet, workoutOrder } from '../logic/workout';
-import { Icon, Rolling, Sheet } from './bits';
+import { Icon, Rolling, Sheet, SwapSheet } from './bits';
 import { Dial } from './Dial';
 import { EndPanel } from './EndPanel';
 import { HowToSheet } from './HowTo';
@@ -338,6 +338,7 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
   const live = session.live!;
   const exercise = useExercise();
   const { plan } = useApp().settings;
+  const [swapping, setSwapping] = useState<ExerciseId | null>(null);
   const slotOf = (id: ExerciseId) => session.skipped.find((s) => s.replacedBy === id)?.exerciseId ?? id;
 
   const move = (id: ExerciseId, by: number) => {
@@ -354,10 +355,23 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
     const current = live.current === id ? nextExercise(next, null, index) : live.current;
     store.updateSession(session.id, { skipped, live: { ...live, current } });
   };
+  const swap = (from: ExerciseId, to: ExerciseId) => {
+    const { sets, lo, hi } = exercise(to);
+    store.updateSession(session.id, {
+      exercises: session.exercises.map((x) => (x === from ? to : x)),
+      specs: { ...session.specs, [to]: { sets, lo, hi } },
+      live: { ...live, current: live.current === from ? to : live.current },
+    });
+    setSwapping(null);
+  };
   const bringBack = (id: ExerciseId) => {
     const skipped = session.skipped.filter((s) => s.exerciseId !== id);
     store.updateSession(session.id, { skipped, live: { ...live, current: live.current ?? id } });
   };
+  if (swapping) {
+    return <SwapSheet from={exercise(swapping)} options={swapOptions(swapping, session.exercises).map(exercise)}
+      onPick={(to) => swap(swapping, to)} onClose={() => setSwapping(null)} />;
+  }
   return (
     <Sheet title={workoutName(session.workout, plan, session.workoutName)} onClose={onClose}>
       <ul className="list">
@@ -371,6 +385,8 @@ function ListSheet({ session, index, onPick, onEnd, onClose }: {
               </button>
               <button className="icon-btn" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(id, -1)}><Icon name="up" /></button>
               <button className="icon-btn" aria-label={`Move ${name} down`} disabled={i === order.length - 1} onClick={() => move(id, 1)}><Icon name="down" /></button>
+              {done === 0 && swapOptions(id, session.exercises).length > 0
+                && <button className="chip" aria-label={`Swap ${name}`} onClick={() => setSwapping(id)}>Swap</button>}
               {done < sets && <button className="chip" aria-label={`Skip ${name}`} onClick={() => skip(id)}>Skip</button>}
             </li>
           );

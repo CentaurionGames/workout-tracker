@@ -2,7 +2,8 @@ export type BuiltInId =
   | 'flat-press' | 'one-arm-row' | 'glute-bridge' | 'lateral-raise' | 'curl' | 'ab-roller'
   | 'incline-press' | 'chest-row' | 'side-leg-raise' | 'shoulder-press' | 'triceps-extension'
   | 'med-ball-twist' | 'leg-extension'
-  | 'goblet-squat' | 'romanian-deadlift' | 'rear-delt-fly' | 'dead-bug';
+  | 'goblet-squat' | 'romanian-deadlift' | 'rear-delt-fly' | 'dead-bug'
+  | 'triceps-kickback' | 'close-grip-press' | 'floor-press';
 
 /** One that comes with the app, or one the owner has added. */
 export type ExerciseId = BuiltInId | (string & {});
@@ -71,11 +72,22 @@ const ROWS: Exercise[] = [
   define({ id: 'romanian-deadlift', name: 'Romanian deadlift', muscle: 'legs', sets: 3, lo: 8, hi: 12, startKg: 8, restSeconds: 90, leg: true, footLoad: true }),
   define({ id: 'rear-delt-fly', name: 'Rear-delt fly', muscle: 'shoulders', sets: 2, lo: 12, hi: 20, startKg: 3.5, restSeconds: 60 }),
   define({ id: 'dead-bug', name: 'Dead bug', muscle: 'core', sets: 2, lo: 8, hi: 12, startKg: 0, restSeconds: 60, ladder: 'variant', harderVariant: 'slow-lower', sides: 2 }),
+  // Other ways to train triceps, without the deep stretch of the overhead one.
+  define({ id: 'triceps-kickback', name: 'Triceps kickback', muscle: 'arms', sets: 2, lo: 10, hi: 15, startKg: 3.5, restSeconds: 60 }),
+  define({ id: 'close-grip-press', name: 'Close-grip press', muscle: 'arms', sets: 2, lo: 8, hi: 12, startKg: 8, restSeconds: 75 }),
+  define({ id: 'floor-press', name: 'Close-grip floor press', muscle: 'arms', sets: 2, lo: 8, hi: 12, startKg: 8, restSeconds: 75 }),
   // Off by default. Settings only allows it once every safety item is ticked.
   define({ id: 'leg-extension', name: 'Leg extension', muscle: 'legs', sets: 2, lo: 10, hi: 15, startKg: 0, restSeconds: 60, ladder: 'plates', implements: 1, leg: true }),
 ];
 
 export const EXERCISES = Object.fromEntries(ROWS.map((e) => [e.id, e])) as Record<BuiltInId, Exercise>;
+
+/** Exercises that can stand in for each other on any day, gentlest on the elbows first. */
+const TRICEPS: readonly ExerciseId[] = ['triceps-kickback', 'close-grip-press', 'floor-press', 'triceps-extension'];
+
+/** What an exercise can be swapped for: never one already in the workout. */
+export const swapOptions = (id: ExerciseId, workout: readonly ExerciseId[]): ExerciseId[] =>
+  TRICEPS.includes(id) ? TRICEPS.filter((x) => x !== id && !workout.includes(x)) : [];
 
 /** Only reached if data is damaged. Keeps the sets readable instead of failing. */
 const MISSING: Exercise = define({ id: 'missing', name: 'Removed exercise', sets: 20, lo: 1, hi: 99, startKg: 0, restSeconds: 60, muscle: 'core', ladder: 'fixed' });

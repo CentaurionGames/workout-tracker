@@ -3,6 +3,7 @@ import { go, useToday, useWide } from '../app/hooks';
 import { activeSession, isElsewhere } from '../app/device';
 import { useRewards } from '../app/rewards';
 import { historyOf, store, useApp, useExercise } from '../app/store';
+import { swapOptions, type ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
 import { CRATES } from '../game/secrets';
@@ -13,7 +14,7 @@ import { exerciseState } from '../logic/progression';
 import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/sessions';
 import { streak } from '../logic/streak';
 import { setCounts, workoutOrder } from '../logic/workout';
-import { Icon, PainScale, Sheet } from './bits';
+import { Icon, PainScale, Sheet, SwapSheet } from './bits';
 import { stars } from './Collection';
 import { Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
@@ -31,6 +32,8 @@ export function Today() {
   const wide = useWide();
   const [pain, setPain] = useState<number | null>(null);
   const [swapped, setSwapped] = useState<ReadonlySet<string>>(new Set());
+  const [instead, setInstead] = useState<ReadonlyMap<ExerciseId, ExerciseId>>(new Map());
+  const [choosing, setChoosing] = useState<ExerciseId | null>(null);
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
 
@@ -40,14 +43,14 @@ export function Today() {
     return {
       workout, streak: streak(history, today),
       doneToday: finishedToday(history, today),
-      states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, id, today)),
+      states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, instead.get(id) ?? id, today)),
     };
-  }, [app, today]);
+  }, [app, today, instead]);
   const ids = view.states.map((s) => s.exerciseId);
   const swaps = useMemo(() => {
     const history = historyOf(app);
     return new Map([...painSwaps(ids)].map(([id, other]) => [id, exerciseState(history, other, today)]));
-  }, [app, today]);
+  }, [app, today, instead]);
 
   const active = activeSession(app.sessions);
   const rested = app.sessions.find((s) => s.status === 'rest' && s.localDate === today);
@@ -70,7 +73,7 @@ export function Today() {
       return other ? { ...s, replacedBy: other.exerciseId } : s;
     });
     if (extras && app.settings.surprise) store.saveSettings(surprisePair(shown, journey.sessions));
-    store.startWorkout(pain!, skipped);
+    store.startWorkout(pain!, skipped, instead);
     void navigator.storage?.persist?.();
     go('workout');
   };
@@ -166,6 +169,8 @@ export function Today() {
                 return (
                   <li key={s.exerciseId} className={off && !on ? 'off' : ''} style={{ animationDelay: `${i * 50}ms` }}>
                     <span>{shown.ex.name}</span>
+                    {!off && swapOptions(s.exerciseId, ids).length > 0
+                      && <button className="chip push" aria-label={`Swap ${s.ex.name}`} onClick={() => setChoosing(s.exerciseId)}>Swap</button>}
                     {other ? <button className="chip" onClick={flip}>{on ? 'Skip it instead' : `Swap for ${other.ex.name.toLowerCase()}`}</button>
                       : <span className="soft">{off ? 'Skipped today' : planText(s.ex, s.suggestion)}</span>}
                   </li>
@@ -197,6 +202,17 @@ export function Today() {
       <PainHelp />
       {!wide && <SyncLine />}
 
+      {choosing && (
+        <SwapSheet from={exercise(choosing)} options={swapOptions(choosing, ids).map(exercise)} onClose={() => setChoosing(null)}
+          onPick={(id) => {
+            // Kept against the planned exercise, so a second swap replaces the first.
+            const planned = [...instead].find(([, to]) => to === choosing)?.[0] ?? choosing;
+            const next = new Map(instead);
+            if (id === planned) next.delete(planned); else next.set(planned, id);
+            setInstead(next);
+            setChoosing(null);
+          }} />
+      )}
       {asking && (
         <Sheet title="Train again today?" onClose={() => setAsking(false)}>
           <p>You've already finished a workout today. Rest is part of getting stronger, and this one will wait.</p>

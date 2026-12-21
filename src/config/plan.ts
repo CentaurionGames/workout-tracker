@@ -32,9 +32,9 @@ export const DEFAULT_PLAN: Plan = {
 
 /** Three workouts in turn, so on three days a week each comes round once, and the heavy leg work with it. */
 export const THREE_DAY_WORKOUTS: readonly PlannedWorkout[] = [
-  { id: 'A', name: 'Upper Strength', exercises: ['flat-press', 'one-arm-row', 'glute-bridge', 'lateral-raise', 'curl', 'triceps-extension', 'ab-roller'] },
-  { id: 'B', name: 'Shoulders & Core', exercises: ['incline-press', 'chest-row', 'glute-bridge', 'shoulder-press', 'rear-delt-fly', 'triceps-extension', 'curl', 'dead-bug'] },
-  { id: 'C', name: 'Leg Day', exercises: ['goblet-squat', 'romanian-deadlift', 'incline-press', 'chest-row', 'side-leg-raise', 'lateral-raise', 'curl', 'triceps-extension'] },
+  { id: 'A', name: 'Upper Strength', exercises: ['flat-press', 'one-arm-row', 'glute-bridge', 'lateral-raise', 'curl', 'triceps-kickback', 'ab-roller'] },
+  { id: 'B', name: 'Shoulders & Core', exercises: ['incline-press', 'chest-row', 'glute-bridge', 'shoulder-press', 'rear-delt-fly', 'curl', 'dead-bug'] },
+  { id: 'C', name: 'Leg Day', exercises: ['goblet-squat', 'romanian-deadlift', 'incline-press', 'chest-row', 'side-leg-raise', 'lateral-raise', 'curl', 'triceps-kickback'] },
 ];
 
 /** The owner's days, changes to exercises and own exercises are kept. */

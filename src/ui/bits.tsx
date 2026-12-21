@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import type { Exercise, ExerciseId } from '../config/exercises';
 import { reducedMotion } from '../app/hooks';
 
 const PATHS = {
@@ -17,6 +18,26 @@ export function Icon({ name, size = 24 }: { name: keyof typeof PATHS; size?: num
 }
 
 const CLOSE_MS = 420;
+
+/** Picks what to do in place of an exercise, for this workout only. */
+export function SwapSheet({ from, options, onPick, onClose }: {
+  from: Exercise; options: readonly Exercise[]; onPick: (id: ExerciseId) => void; onClose: () => void;
+}) {
+  return (
+    <Sheet title={`Swap ${from.name.toLowerCase()}`} onClose={onClose}>
+      <ul className="list">
+        {options.map((ex) => (
+          <li key={ex.id}>
+            <button className="list-main" onClick={() => onPick(ex.id)}>
+              <strong>{ex.name}</strong><span className="quiet">{ex.sets} × {ex.lo}–{ex.hi}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="quiet small">For this workout only. To change it for good, use Edit workouts in Settings.</p>
+    </Sheet>
+  );
+}
 
 /** Slides up from the bottom. Drag the top down, tap outside or press Escape to close. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

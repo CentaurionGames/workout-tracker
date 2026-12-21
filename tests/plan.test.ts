@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AppStore, historyOf } from '../src/app/store';
+import { swapOptions } from '../src/config/exercises';
 import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan, usesThreeDayPlan, type Plan } from '../src/config/plan';
 import { readBackup, toBackup, toCsv } from '../src/data/backup';
 import { DEFAULT_SETTINGS, LocalStorage } from '../src/data/storage';
@@ -78,6 +79,14 @@ describe('editing the plan', () => {
 });
 
 describe('an edited plan in use', () => {
+  it('starts with a swapped exercise in place of the planned one', async () => {
+    const store = new AppStore(new LocalStorage('swap-test'), { read: () => [], write: () => {} });
+    await store.load();
+    store.saveSettings({ plan: threeDayPlan(DEFAULT_PLAN) });
+    const s = store.startWorkout(0, [], new Map([['triceps-kickback', 'floor-press']]));
+    expect(s.exercises).toEqual(['flat-press', 'one-arm-row', 'glute-bridge', 'lateral-raise', 'curl', 'floor-press', 'ab-roller']);
+    expect(s.specs?.['floor-press']).toEqual({ sets: 2, lo: 8, hi: 12 });
+  });
   it('keeps each session as planned that day, through a backup', async () => {
     const store = new AppStore(new LocalStorage('plan-test'), { read: () => [], write: () => {} });
     await store.load();
@@ -140,10 +149,17 @@ describe('the three-day plan', () => {
     expect(nextWorkout({ ...log.history, plan: three })).toBe('A');
     expect(xpBySession({ ...log.history, plan: three })).toEqual(xpBySession(log.history));
   });
-  it('has heavy leg work in one workout only, and arms in all three', () => {
+  it('has heavy leg work in one workout only, arms in all three, and triceps in two', () => {
     const catalog = catalogOf(three);
     const heavy = three.workouts.filter((w) => w.exercises.some((id) => catalog[id]!.leg && catalog[id]!.footLoad));
     expect(heavy.map((w) => w.id)).toEqual(['C']);
-    for (const w of three.workouts) expect(w.exercises).toEqual(expect.arrayContaining(['curl', 'triceps-extension']));
+    for (const w of three.workouts) expect(w.exercises).toContain('curl');
+    expect(three.workouts.filter((w) => w.exercises.includes('triceps-kickback')).map((w) => w.id)).toEqual(['A', 'C']);
+    expect(three.workouts.some((w) => w.exercises.includes('triceps-extension'))).toBe(false);
+  });
+  it('offers other triceps exercises, but none already in the workout', () => {
+    expect(swapOptions('triceps-extension', ['curl', 'triceps-extension'])).toEqual(['triceps-kickback', 'close-grip-press', 'floor-press']);
+    expect(swapOptions('triceps-kickback', ['triceps-kickback', 'floor-press'])).toEqual(['close-grip-press', 'triceps-extension']);
+    expect(swapOptions('curl', ['curl'])).toEqual([]);
   });
 });
