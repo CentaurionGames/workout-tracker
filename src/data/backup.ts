@@ -170,7 +170,6 @@ function settings(raw: unknown): Settings {
     painLimits: {
       reduceFrom: num(s.painLimits.reduceFrom, 'pain limits', 1, 10),
       restFrom: num(s.painLimits.restFrom, 'pain limits', 1, 10),
-      carryOverFrom: num(s.painLimits.carryOverFrom, 'pain limits', 1, 10),
     },
     theme: word(s.theme, 'dial-blue'), extras: s.extras === 'quiet' || s.extras === 'off' ? s.extras : 'full', surprise: s.surprise === true,
     dialSound: word(s.dialSound, 'off'), restScene: word(s.restScene, 'ring'), numberStyle: word(s.numberStyle, 'plain'),

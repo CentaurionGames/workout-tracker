@@ -130,7 +130,7 @@ for (let i = 0; i < 12; i++) {
   await button(/^Finish set/).click();
 }
 await has("That's every set");
-await setPain('pain-after', 2);
+await setPain('pain-after', 5);
 await shot('11-pain-after');
 await button('Finish workout').click();
 await pause(2200);
@@ -147,6 +147,7 @@ await shot('13-today-after');
 await page.reload();
 await has('Workout B');
 await setPain('pain-before', 1);
+await has('Good to go with the full workout.'); // Sore after the last one, but only today's score counts.
 await button('Start workout').click();
 await has('Train again today?');
 await button('Start anyway').click();

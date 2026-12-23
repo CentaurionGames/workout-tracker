@@ -56,8 +56,8 @@ export function Today() {
   const active = activeSession(app.sessions);
   const rested = app.sessions.find((s) => s.status === 'rest' && s.localDate === today);
   const morning = active ? null : needsMorningCheck(app.sessions, today);
-  const advice = pain === null ? null : painPlan(pain, app.sessions, app.settings.painLimits);
-  const skips = advice?.mode === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
+  const advice = pain === null ? null : painPlan(pain, app.settings.painLimits);
+  const skips = advice === 'reduced' ? painSkips(ids, catalogOf(plan)) : [];
   const name = workoutName(active?.workout ?? view.workout, plan, active?.workoutName);
   const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const { journey, shown } = useRewards();
@@ -149,13 +149,12 @@ export function Today() {
             <PainScale id="pain-before" label="Foot and ankle pain" value={pain} onChange={setPain} />
             <p className="quiet note" role="status">
               {!advice ? 'Slide or tap to set how it feels right now.'
-                : advice.mode === 'rest' ? 'Best to rest today and get it checked.'
-                : advice.because === 'last-time' ? 'Leg work is off today, because it was sore after last time. You still earn full XP.'
-                : advice.mode === 'reduced' ? 'Leg work is off today. You still earn full XP.'
+                : advice === 'rest' ? 'Best to rest today and get it checked.'
+                : advice === 'reduced' ? 'Leg work is off today. You still earn full XP.'
                 : 'Good to go with the full workout.'}
             </p>
           </section>
-          {advice?.mode !== 'rest' && (
+          {advice !== 'rest' && (
             <ul className="plan" aria-label="Exercises">
               {view.states.map((s, i) => {
                 const off = skips.some((k) => k.exerciseId === s.exerciseId);
@@ -179,7 +178,7 @@ export function Today() {
               })}
             </ul>
           )}
-          {advice?.mode === 'rest'
+          {advice === 'rest'
             ? <button className="btn primary" onClick={() => { store.logRestDay(pain!); setPain(null); }}>Log a rest day</button>
             : <button className="btn primary stick" disabled={!advice} onClick={() => (view.doneToday ? setAsking(true) : begin())}>
                 {advice ? 'Start workout' : 'Set your pain score to start'}

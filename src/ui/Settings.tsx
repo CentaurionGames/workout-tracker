@@ -53,9 +53,8 @@ export function Settings({ section }: { section?: string }) {
             <h2>Pain limits</h2>
             {limit('reduceFrom', 'Leg work off from', 1, settings.painLimits.restFrom - 1)}
             {limit('restFrom', 'Rest day from', settings.painLimits.reduceFrom + 1, 10)}
-            {limit('carryOverFrom', 'Leg work off next time, after a score of', 1, 10)}
             <p className="quiet">These are a cautious starting point, not medical advice. Change them if a clinician gives you different ones.</p>
-            {JSON.stringify(settings.painLimits) !== JSON.stringify(DEFAULT_PAIN_LIMITS)
+            {(settings.painLimits.reduceFrom !== DEFAULT_PAIN_LIMITS.reduceFrom || settings.painLimits.restFrom !== DEFAULT_PAIN_LIMITS.restFrom)
               && <button className="chip" onClick={() => store.saveSettings({ painLimits: DEFAULT_PAIN_LIMITS })}>Back to the starting limits</button>}
           </section>
           <LegExtension />

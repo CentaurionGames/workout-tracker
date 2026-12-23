@@ -14,7 +14,7 @@ import { Figure } from './Figure';
 export function afterRoutine(app: AppState): Routine | null {
   const index = indexOf(historyOf(app));
   const last = inOrder(app.sessions).filter((s) => s.status === 'finished' || s.status === 'ended').at(-1);
-  if (!last || (last.painAfter ?? 0) >= app.settings.painLimits.carryOverFrom || (last.painAfter == null && last.skipped.some((s) => s.reason === 'pain'))) return null;
+  if (!last || (last.painAfter ?? 0) >= app.settings.painLimits.reduceFrom || (last.painAfter == null && last.skipped.some((s) => s.reason === 'pain'))) return null;
   const setsFor = new Map<Muscle, number>();
   for (const s of app.sets) {
     if (s.sessionId !== last.id) continue;

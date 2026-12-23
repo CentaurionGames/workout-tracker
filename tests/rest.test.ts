@@ -53,14 +53,7 @@ describe('finished sessions', () => {
 
 describe('pain check', () => {
   it.each([[0, 'full'], [3, 'full'], [4, 'reduced'], [5, 'reduced'], [6, 'rest'], [10, 'rest']])(
-    'a score of %i gives %s', (score, mode) => expect(painPlan(score, []).mode).toBe(mode));
-  it.each([{ painAfter: 4 }, { painNextMorning: 4 }])('carries over %o', (scores) => {
-    const log = new Log();
-    log.add(0, 'A', fullWorkout('A'), scores);
-    expect(painPlan(0, log.sessions)).toEqual({ mode: 'reduced', because: 'last-time' });
-    log.add(2, 'B', fullWorkout('B'), { painAfter: 1 });
-    expect(painPlan(0, log.sessions).mode).toBe('full');
-  });
+    'a score of %i gives %s', (score, mode) => expect(painPlan(score)).toBe(mode));
   it('turns off leg and foot-load work only', () => {
     expect(painSkips(exercisesFor('A')).map((s) => s.exerciseId)).toEqual(['one-arm-row', 'glute-bridge']);
     expect(painSkips(exercisesFor('B')).map((s) => s.exerciseId)).toEqual(['side-leg-raise']);
@@ -94,7 +87,7 @@ describe('pain check', () => {
     expect(soreSets('C')).toBeGreaterThanOrEqual(15);
   });
   it('uses limits changed by the owner', () => {
-    expect(painPlan(4, [], { reduceFrom: 5, restFrom: 8, carryOverFrom: 5 }).mode).toBe('full');
+    expect(painPlan(4, { reduceFrom: 5, restFrom: 8 })).toBe('full');
   });
   it('asks about the next morning once, and not on the same day', () => {
     const log = new Log();

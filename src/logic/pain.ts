@@ -8,27 +8,15 @@ export interface PainLimits {
   reduceFrom: number;
   /** From this score, rest. */
   restFrom: number;
-  /** From this score after a workout or the next morning, the next one starts with legs off. */
-  carryOverFrom: number;
 }
 
-export const DEFAULT_PAIN_LIMITS: PainLimits = { reduceFrom: 4, restFrom: 6, carryOverFrom: 4 };
+export const DEFAULT_PAIN_LIMITS: PainLimits = { reduceFrom: 4, restFrom: 6 };
 
-export type PainPlan = {
-  mode: 'full' | 'reduced' | 'rest';
-  /** Why legs are off: today's score, or how the last workout left things. */
-  because?: 'today' | 'last-time';
-};
+export type PainPlan = 'full' | 'reduced' | 'rest';
 
-export function painPlan(
-  scoreBefore: number, sessions: readonly Session[], limits: PainLimits = DEFAULT_PAIN_LIMITS,
-): PainPlan {
-  if (scoreBefore >= limits.restFrom) return { mode: 'rest', because: 'today' };
-  if (scoreBefore >= limits.reduceFrom) return { mode: 'reduced', because: 'today' };
-  const last = inOrder(sessions).filter((s) => s.status === 'finished' || s.status === 'ended').at(-1);
-  const worst = Math.max(last?.painAfter ?? 0, last?.painNextMorning ?? 0);
-  return worst >= limits.carryOverFrom ? { mode: 'reduced', because: 'last-time' } : { mode: 'full' };
-}
+/** Only today's score decides. How the last workout left things is kept as a record and never limits this one. */
+export const painPlan = (scoreToday: number, limits: PainLimits = DEFAULT_PAIN_LIMITS): PainPlan =>
+  scoreToday >= limits.restFrom ? 'rest' : scoreToday >= limits.reduceFrom ? 'reduced' : 'full';
 
 export const isOffForPain = (ex: Exercise): boolean => ex.leg || ex.footLoad;
 

@@ -22,13 +22,13 @@ export function simulate(days: number, lastDay: string, seed = 7): AppData {
     const workout = nextWorkout({ sessions, sets });
     const painBefore = random() < 0.08 ? 5 : random() < 0.03 ? 7 : Math.floor(random() * 4);
     const base = { id, workout, startedAt: at, finishedAt: at + 45 * 60_000, localDate: today, timeZone: 'UTC', painBefore };
-    const plan = painPlan(painBefore, sessions);
-    if (plan.mode === 'rest') {
+    const plan = painPlan(painBefore);
+    if (plan === 'rest') {
       sessions.push({ ...base, exercises: [], skipped: [], status: 'rest' });
       continue;
     }
     const exercises = exercisesFor(workout);
-    const skipped = plan.mode === 'reduced' ? painSkips(exercises) : [];
+    const skipped = plan === 'reduced' ? painSkips(exercises) : [];
     let clock = at + 6 * 60_000;
     for (const exerciseId of exercises) {
       if (skipped.some((k) => k.exerciseId === exerciseId)) continue;
