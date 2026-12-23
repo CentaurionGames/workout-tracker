@@ -6,13 +6,14 @@ export interface StyleInfo { name: string; how: string }
 
 /** All kneeling, so none of them need the toes or the plank stance. */
 export const PUSHUP_STYLE: Record<PushupStyle, StyleInfo> = {
-  bench: { name: 'Hands on the bench', how: 'Kneel on something soft with your hands on the edge of the bench.' },
-  floor: { name: 'Hands on the floor', how: 'Kneel on something soft with your hands on the floor, a little wider than your shoulders.' },
-  slow: { name: 'Slow lowering', how: 'Hands on the floor. Take 3 seconds to lower each rep.' },
-  close: { name: 'Hands close together', how: 'Hands on the floor, under your chest. Elbows stay close to your sides.' },
-  pause: { name: 'Pause at the bottom', how: 'Hands on the floor. Hold for a second just above the floor on every rep.' },
+  bench: { name: 'Hands on the bench', how: 'Push the bench against a wall so it can\'t slide. Kneel facing it, hands on the edge, and lower your chest to the bench with your body straight from knees to head.' },
+  floor: { name: 'Hands on the floor', how: 'Kneel on something soft with your hands on the floor, a little wider than your shoulders. Lower until your chest is just above the floor, elbows about 45° out.' },
+  slow: { name: 'Slow lowering', how: 'Hands on the floor, a little wider than your shoulders. Count 3 seconds on the way down, then push up at your usual speed.' },
+  close: { name: 'Hands close together', how: 'Hands on the floor under your chest, a few centimetres apart. Keep your elbows close to your sides, so your triceps do the work.' },
+  pause: { name: 'Pause at the bottom', how: 'Hands on the floor, a little wider than your shoulders. Stop just above the floor, hold for a second without resting, then push up.' },
 };
 
+/** For the versions done on the floor. The bench one says how to start by itself. */
 export const GETTING_DOWN = 'Start on hands and knees, then walk your hands forward until your hips are in line. Let your shins rest, or cross your ankles in the air.';
 
 /** A best set this good means the next version is worth a try. */

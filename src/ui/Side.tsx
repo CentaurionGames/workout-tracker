@@ -11,7 +11,7 @@ import { Hat, Lodger } from './Extras';
 import { SyncLine } from './SyncPanel';
 
 const LINKS = [['', 'Today', 'home'], ['progress', 'Progress', 'chart'], ['history', 'History', 'list'],
-  ['exercises', 'Exercises', 'dumbbell'], ['pushups', 'Pushups', 'pushup'], ['settings', 'Settings', 'settings']] as const;
+  ['exercises', 'Exercises', 'dumbbell'], ['stretch', 'Stretch', 'stretch'], ['pushups', 'Pushups', 'pushup'], ['settings', 'Settings', 'settings']] as const;
 const UNDER: Record<string, string> = { exercise: 'progress', session: 'history', plan: 'settings', collection: '-' };
 
 /** The left menu on a tablet or computer. */

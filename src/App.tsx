@@ -16,13 +16,14 @@ import { ExerciseProgress, Progress } from './ui/Progress';
 import { PlanEditor } from './ui/PlanEditor';
 import { Settings } from './ui/Settings';
 import { Side } from './ui/Side';
+import { StretchPage } from './ui/Stretch';
 import { Today } from './ui/Today';
 import { Workout } from './ui/Workout';
 import { Pushups } from './ui/Pushups';
 
 // For checking how things look while developing. The published app never has it.
 const Preview = import.meta.env.DEV ? lazy(() => import('./ui/Preview')) : null;
-const TABS = [['', 'Today', 'home'], ['progress', 'Progress', 'chart'], ['exercises', 'Exercises', 'dumbbell']] as const;
+const TABS = [['', 'Today', 'home'], ['stretch', 'Stretch', 'stretch'], ['progress', 'Progress', 'chart'], ['exercises', 'Exercises', 'dumbbell']] as const;
 const UNDER_PROGRESS = ['history', 'exercise', 'session'];
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
   const wide = useWide();
   // On a wide screen every session opens in the same table, so that counts as one page.
   const table = wide && (page === 'history' || page === 'session');
+  useDirection(page, id);
   usePageChange(table ? 'history' : `${page}/${id}`, page === 'settings' && id !== '', ready);
 
   const banner = error && (
@@ -47,6 +49,7 @@ export function App() {
   if (page === 'workout') return <>{banner}<Workout /></>;
   if (page === 'finish') return <Finish key={id} id={id} />;
 
+  const tab = TABS.findIndex(([path]) => path === (UNDER_PROGRESS.includes(page) ? 'progress' : page));
   const busy = sessions.some((s) => s.status === 'active');
   if (page === '' && !busy && settings.extras !== 'off' && !settings.seen.recap && journeyOf(app).rewards.length > 0) return <>{banner}<Recap /></>;
   return (
@@ -61,20 +64,34 @@ export function App() {
           : page === 'collection' ? <Collection key={id} part={id} />
           : page === 'plan' ? <PlanEditor workoutId={id} />
           : page === 'pushups' ? <Pushups />
+          : page === 'stretch' ? <StretchPage id={id} />
           : page === 'progress' ? <Progress /> : page === 'history' ? <History />
           : page === 'exercise' && id in catalogOf(settings.plan) ? <ExerciseProgress key={id} id={id} />
           : page === 'session' ? <SessionDetail key={id} id={id} /> : <Today />}
       </div>
       <UndoBar />
       {!wide && (
-        <nav className="tabs" aria-label="Main">
+        <nav className="tabs" aria-label="Main" style={{ '--tab': tab } as React.CSSProperties} data-none={tab < 0 || undefined}>
           {TABS.map(([path, label, icon]) => (
-            <a key={path} href={`#/${path}`} aria-current={(UNDER_PROGRESS.includes(page) ? 'progress' : page) === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
+            <a key={path} href={`#/${path}`} aria-current={TABS[tab]?.[0] === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>
           ))}
         </nav>
       )}
     </div>
   );
+}
+
+const DEEPER: Record<string, number> = { '': 0, stretch: 0, progress: 0, exercises: 0, history: 1, exercise: 1, session: 2, plan: 2, workout: 3, finish: 4 };
+
+/** Tells the styles which way the new page comes from: in from the right when going deeper, from the left when going back. */
+function useDirection(page: string, id: string) {
+  const last = useRef<{ page: string; depth: number } | null>(null);
+  useLayoutEffect(() => {
+    const depth = (DEEPER[page] ?? 1) + (id && ['stretch', 'plan', 'collection'].includes(page) ? 1 : 0);
+    const was = last.current;
+    last.current = { page, depth };
+    if (was) document.documentElement.dataset.nav = depth > was.depth ? 'deeper' : depth < was.depth ? 'back' : 'across';
+  }, [page, id]);
 }
 
 /** Starts each page at the top, with its heading read out and the next Tab landing after it. */

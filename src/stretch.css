@@ -1,0 +1,37 @@
+/* The figures. The part that should feel the stretch is in the theme's colour. */
+.figure { display: block; width: 100%; overflow: visible; }
+.figure path { fill: none; stroke: var(--soft); stroke-linecap: round; stroke-linejoin: round; } .figure path.far { stroke: var(--mute); } .figure path.feel { stroke: var(--blue); }
+.figure .near-head { fill: var(--soft); } .figure .ground { fill: var(--track); } .figure .mat { fill: color-mix(in srgb, var(--track) 45%, transparent); }
+
+/* Choosing what to do */
+.routines { display: flex; flex-direction: column; gap: 12px; }
+.routine { display: grid; grid-template-columns: 116px 1fr; gap: 16px; align-items: center; height: 100%; } .routine .figure { grid-row: 1; }
+.routine-words { display: flex; flex-direction: column; gap: 4px; } .routine-words strong { font-size: 20px; letter-spacing: -.02em; } .routine-words .soft { font-size: 15px; }
+.stretch-grid { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stretch-tile { width: 100%; height: 100%; border: 0; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 12px; text-align: left; font-size: 15px; color: inherit; }
+.stretch-offer { display: flex; align-items: center; gap: 16px; } .stretch-offer .figure { width: 84px; flex: none; } .stretch-offer > span { flex: 1; display: flex; flex-direction: column; }
+.stretch-list .figure { width: 72px; flex: none; margin-right: 8px; } .stretch-list li { padding: 10px 0; }
+.stretch-picture { padding: 18px 12%; border-radius: 24px; background: var(--well); box-shadow: inset 0 1px 0 var(--hair); flex: none; }
+
+/* Following along: the ring empties while the figure shows the way. */
+.flow { max-width: 480px; gap: 14px; padding-bottom: calc(var(--bottom) + 16px); }
+.flow-stage { position: relative; flex: none; align-self: center; width: clamp(180px, min(100vw - 90px, 100dvh - var(--top) - var(--bottom) - 530px), 320px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel); box-shadow: inset 0 1px 0 var(--shine), 0 24px 50px -20px var(--drop); }
+.flow-stage .figure { width: 74%; }
+.flow-ring { position: absolute; inset: 0; } .flow-ring circle { fill: none; stroke-width: 7; } .flow-ring .track { stroke: var(--track); }
+.flow-ring .left { stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset .25s linear, opacity .3s; } .flow.ready .flow-ring .left { opacity: .3; }
+.flow-time { text-align: center; } .flow-n { font-size: 60px; line-height: 1; font-weight: 600; letter-spacing: -.05em; }
+.flow-words { flex: 1; } .flow-words h1 { font-size: 28px; } .flow-words .cues { margin-top: 12px; gap: 8px; font-size: 16px; }
+.flow .steps > div > div { transition: transform .25s linear; }
+.flow-foot { position: sticky; bottom: 0; margin: 0 -20px calc(-16px - var(--bottom)); padding: 22px 20px calc(var(--bottom) + 16px); text-align: center; background: linear-gradient(180deg, transparent, var(--ground) 24%); }
+.flow-buttons { gap: 12px; margin-top: 8px; }
+.flow-done { justify-content: center; gap: 28px; } .centre-words { text-align: center; }
+
+@media (min-width: 700px) {
+  .routines { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; } .routine { grid-template-columns: 140px 1fr; }
+  .stretch-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+  .routine-page > :is(.list, .panel, p) { max-width: 620px; }
+  .page.flow { max-width: 520px; width: 100%; margin: 0 auto; padding-inline: 20px; }
+}
+/* Nothing else to tap by accident while following along. */
+.shell:has(.flow) > .tabs { display: none; } .shell:has(.flow)::after { display: none; }

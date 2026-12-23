@@ -253,7 +253,7 @@ export class AppStore {
   private catalog() { return catalogOf(this.state.settings.plan); }
 
   /** Notes that something has been earned or looked at. Does nothing if it already was. */
-  mark(field: 'found' | 'seen', marks: Marks): void {
+  mark(field: 'found' | 'seen' | 'stretched', marks: Marks): void {
     const now = this.state.settings[field];
     if (Object.keys(marks).some((id) => !now[id])) {
       const { undo } = this.state;

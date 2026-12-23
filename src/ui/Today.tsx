@@ -20,6 +20,7 @@ import { Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
 import { PushupCard } from './Pushups';
+import { StretchCard } from './Stretch';
 import { SyncLine } from './SyncPanel';
 
 const isIosBrowser = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
@@ -180,7 +181,7 @@ export function Today() {
           )}
           {advice?.mode === 'rest'
             ? <button className="btn primary" onClick={() => { store.logRestDay(pain!); setPain(null); }}>Log a rest day</button>
-            : <button className="btn primary" disabled={!advice} onClick={() => (view.doneToday ? setAsking(true) : begin())}>
+            : <button className="btn primary stick" disabled={!advice} onClick={() => (view.doneToday ? setAsking(true) : begin())}>
                 {advice ? 'Start workout' : 'Set your pain score to start'}
               </button>}
         </>
@@ -198,6 +199,7 @@ export function Today() {
           {view.states.map((s) => <li key={s.exerciseId}><span>{s.ex.name}</span><span className="soft">{planText(s.ex, s.suggestion)}</span></li>)}
         </ul>
       )}
+      {!active && <StretchCard />}
       {!active && <PushupCard />}
       <PainHelp />
       {!wide && <SyncLine />}

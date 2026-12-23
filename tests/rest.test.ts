@@ -68,9 +68,9 @@ describe('pain check', () => {
   it('offers a different seated stand-in for each leg exercise', () => {
     const three = threeDayPlan(DEFAULT_PLAN);
     const swapsFor = (id: string) => Object.fromEntries(painSwaps(three.workouts.find((w) => w.id === id)!.exercises));
-    expect(swapsFor('A')).toEqual({ 'one-arm-row': 'chest-row', 'glute-bridge': 'dead-bug' });
+    expect(swapsFor('A')).toEqual({ 'one-arm-row': 'chest-row', 'triceps-kickback': 'close-grip-press', 'glute-bridge': 'dead-bug' });
     expect(swapsFor('B')).toEqual({ 'glute-bridge': 'ab-roller' });
-    expect(swapsFor('C')).toEqual({ 'goblet-squat': 'shoulder-press', 'romanian-deadlift': 'rear-delt-fly', 'side-leg-raise': 'dead-bug' });
+    expect(swapsFor('C')).toEqual({ 'goblet-squat': 'shoulder-press', 'romanian-deadlift': 'rear-delt-fly', 'side-leg-raise': 'dead-bug', 'triceps-kickback': 'close-grip-press' });
     expect(painSwap('one-arm-row', exercisesFor('A'))).toBe('chest-row');
     expect(painSwap('one-arm-row', ['one-arm-row', 'chest-row'])).toBeNull();
   });

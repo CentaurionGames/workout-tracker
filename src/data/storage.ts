@@ -34,27 +34,29 @@ export interface Settings {
   found: Marks;
   /** What has been opened, met or read. */
   seen: Marks;
+  /** Each routine stretched and the day, such as "2026-01-05:hips". */
+  stretched: Marks;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   plan: DEFAULT_PLAN, painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
   useLegExtension: false, plateKg: [], installHintHidden: false, dialFinish: DEFAULT_FINISH,
-  theme: 'dial-blue', extras: 'full', surprise: false, dialSound: 'off', restScene: 'ring', numberStyle: 'plain', title: [], notes: [], found: {}, seen: {},
+  theme: 'dial-blue', extras: 'full', surprise: false, dialSound: 'off', restScene: 'ring', numberStyle: 'plain', title: [], notes: [], found: {}, seen: {}, stretched: {},
 };
 
 /** Each setting is synced by itself, so changing one cannot undo another device's change to a different one. */
 export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg', 'dialFinish',
-  'theme', 'extras', 'surprise', 'dialSound', 'restScene', 'numberStyle', 'title', 'notes', 'found', 'seen'] as const;
+  'theme', 'extras', 'surprise', 'dialSound', 'restScene', 'numberStyle', 'title', 'notes', 'found', 'seen', 'stretched'] as const;
 
 /** These are joined together instead of the latest one winning. */
-export const JOINED = ['found', 'seen'] as const;
+export const JOINED = ['found', 'seen', 'stretched'] as const;
 /** Everything in either, with the earlier date. */
 export function join(a: Marks = {}, b: Marks = {}): Marks {
   const all = { ...a };
   for (const [id, date] of Object.entries(b)) if (!all[id] || date < all[id]) all[id] = date;
   return all;
 }
-export const keepMarks = (now: Settings, next: Settings): Settings => ({ ...next, found: join(now.found, next.found), seen: join(now.seen, next.seen) });
+export const keepMarks = (now: Settings, next: Settings): Settings => ({ ...next, found: join(now.found, next.found), seen: join(now.seen, next.seen), stretched: join(now.stretched, next.stretched) });
 
 export interface AppData {
   sessions: Session[];

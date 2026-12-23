@@ -176,7 +176,7 @@ function settings(raw: unknown): Settings {
     dialSound: word(s.dialSound, 'off'), restScene: word(s.restScene, 'ring'), numberStyle: word(s.numberStyle, 'plain'),
     title: Array.isArray(s.title) ? s.title.filter((t) => typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 60)) : [],
     notes: list(s.notes, 'a note').map((n) => ({ text: String(n.text ?? '').slice(0, 2000), date: date(n.date) })),
-    found: marks(s.found), seen: marks(s.seen),
+    found: marks(s.found), seen: marks(s.seen), stretched: marks(s.stretched),
     restSound: s.restSound === true, useLegExtension: s.useLegExtension === true,
     installHintHidden: s.installHintHidden === true, dialFinish: finishOf(s.dialFinish),
     legExtensionChecks: s.legExtensionChecks.map((c) => c === true),

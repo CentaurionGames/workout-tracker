@@ -96,7 +96,7 @@ export function Pushups() {
             {PUSHUP_STYLES.map((s) => <option key={s} value={s}>{PUSHUP_STYLE[s].name}</option>)}
           </select>
         </label>
-        <p className="quiet small">{PUSHUP_STYLE[style].how} {GETTING_DOWN}</p>
+        <p className="quiet small">{PUSHUP_STYLE[style].how}{style !== 'bench' && ` ${GETTING_DOWN}`}</p>
         <div className="row">
           <button className="round" aria-label="One fewer" onClick={() => change(-1)}><Icon name="minus" size={26} /></button>
           <div className="reps" aria-live="polite"><Rolling value={reps} /><span className="quiet">pushups</span></div>

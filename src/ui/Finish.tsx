@@ -11,7 +11,9 @@ import { levelFor, xpForLevel } from '../game/levels';
 import { XP, xpBySession } from '../game/xp';
 import { longDate, nextPlannedDay, weekdayName } from '../logic/describe';
 import { countsAsFinished, indexOf, inOrder, nextWorkout } from '../logic/sessions';
+import { stretchMinutes } from '../logic/stretch';
 import { Crate, tonnes, WriteNote } from './Crate';
+import { afterRoutine } from './Stretch';
 import { Moment, newsLine } from './Moments';
 
 const RISE_MS = 450;
@@ -70,6 +72,7 @@ export function Finish({ id }: { id: string }) {
   const { xp, before } = result;
   const { level, into, toNext } = levelFor(before + Math.round(xp.total * part));
   const climbed = level > levelFor(before).level;
+  const stretch = session.localDate === localDate() ? afterRoutine(app) : null;
   const names = (ids: { exerciseId: string }[]) => ids.map((x) => exercise(x.exerciseId).name.toLowerCase()).join(', ');
   const lines: [string, number][] = [
     ['Session finished', xp.session],
@@ -115,7 +118,10 @@ export function Finish({ id }: { id: string }) {
             <button className="text-link" onClick={() => { setNoted(true); store.mark('seen', { 'letter:asked': localDate() }); }}>{seen['letter:1'] && notes.length > 0 ? 'Close' : 'No thanks'}</button></div>
         </section>
       )}
-      <button className="btn big-btn white" onClick={() => go('', true)}>Done</button>
+      <div className="finish-end">
+        {stretch && <button className="btn big-btn ghost" onClick={() => go('stretch/after', true)}>Stretch for {stretchMinutes(stretch.stretches)} minutes</button>}
+        <button className="btn big-btn white" onClick={() => go('', true)}>Done</button>
+      </div>
     </main>
   );
 }

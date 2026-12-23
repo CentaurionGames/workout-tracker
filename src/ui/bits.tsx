@@ -6,7 +6,9 @@ const PATHS = {
   back: 'M15 5l-7 7 7 7', minus: 'M5 12h14', plus: 'M12 5v14M5 12h14',
   home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z',
   chart: 'M5 20v-7M12 20V5M19 20v-10', dumbbell: 'M3 12h18M6 7v10M18 7v10',
-  list: 'M4 7h16M4 12h16M4 17h10', pushup: 'M4 19h16M7 15l5-5 5 5M12 10v-5', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', next: 'M9 5l7 7-7 7',
+  list: 'M4 7h16M4 12h16M4 17h10', pushup: 'M4 19h16M7 15l5-5 5 5M12 10v-5', stretch: 'M12 4.6v.1M12 9v6M5 6l7 3.5L19 6M12 15l-6 5M12 15l6 5',
+  sound: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', silent: 'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',
+  up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', next: 'M9 5l7 7-7 7',
   settings: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5',
 } as const;
 

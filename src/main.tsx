@@ -2,6 +2,7 @@ import '@fontsource-variable/geist/wght.css';
 import './styles.css';
 import './dials.css';
 import './looks.css';
+import './stretch.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

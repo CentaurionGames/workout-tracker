@@ -40,13 +40,13 @@ export function Settings({ section }: { section?: string }) {
         </div>
         <div className="stack">
           <section className="panel stack">
-            <h2>Rest timer</h2>
+            <h2>Timer sound</h2>
             <label className="row setting">
-              <span>Sound when rest is over</span>
+              <span>Sound when a rest or stretch ends</span>
               <input type="checkbox" className="switch" checked={settings.restSound}
                 onChange={(e) => store.saveSettings({ restSound: e.target.checked })} />
             </label>
-            <p className="quiet">It may not play if your phone is locked, on silent, or showing another app. The timer itself stays right.</p>
+            <p className="quiet">It may not play if your phone is locked, on silent, or showing another app. The rest timer itself stays right.</p>
           </section>
 
           <section className="panel stack">

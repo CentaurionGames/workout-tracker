@@ -1,10 +1,10 @@
 // Measures every screen on a phone and a computer: text contrast, touch targets, input text size and names for screen readers.
-//   node e2e/access.mjs http://localhost:4173/workout-tracker/
+//   node e2e/access.mjs http://localhost:4173/workout-tracker/ [phone or computer, for just one]
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const [url] = process.argv.slice(2);
-const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+const [url, only] = process.argv.slice(2);
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { simulate } = await vite.ssrLoadModule('/tests/simulate.ts');
 const { toBackup } = await vite.ssrLoadModule('/src/data/backup.ts');
 await vite.close();
@@ -19,6 +19,8 @@ async function contrast(page, where) {
     const open = document.querySelector('dialog[open]');
     const walk = document.createTreeWalker(open ?? document.body, NodeFilter.SHOW_TEXT);
     const found = [];
+    // Text sliding under the bottom tabs fades out on purpose.
+    const fade = (document.querySelector('.tabs')?.getBoundingClientRect().top ?? Infinity) - 22;
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       if (!n.textContent.trim() || el.closest('.sr, svg[aria-hidden=true], option, script, style, [disabled]')) continue;
@@ -27,6 +29,7 @@ async function contrast(page, where) {
       const r = range.getBoundingClientRect();
       const style = getComputedStyle(el);
       if (r.width === 0 || r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth || style.visibility === 'hidden') continue;
+      if (!el.closest('.tabs, dialog') && r.bottom > fade && r.top < innerHeight && !el.closest('.stick')) continue;
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       // Covered by something, such as the bottom tabs. The dial's words let touches through, so count those.
       if (top && !top.contains(el) && !el.contains(top) && !el.closest('.dial-text, .chart')) continue;
@@ -94,7 +97,7 @@ async function controls(page, where, touch) {
   for (const b of bad) problems.add(`${where}: ${b}`);
 }
 
-for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, true], ['computer', { width: 1440, height: 900 }, false]]) {
+for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, true], ['computer', { width: 1440, height: 900 }, false]].filter(([d]) => !only || d === only)) {
   const context = await browser.newContext({ viewport, hasTouch: touch, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const button = (name) => page.getByRole('button', { name });
@@ -121,6 +124,11 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await page.locator('#pain-before').waitFor();
   await check('today');
   for (const path of ['progress', 'history', 'exercises', 'exercise/curl']) { await open(path); await check(`${path}, nothing logged`); }
+  for (const path of ['stretch', 'stretch/hips', 'stretch/butterfly']) { await open(path); await check(path); }
+  await button('Start stretching').click();
+  await check('stretching');
+  await button('Skip').click();
+  await check('stretching, done');
   await open('');
   await setPain('pain-before', 7);
   await check('today, pain 7');
@@ -178,7 +186,7 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await open('collection/looks');
   await button(/^Paper/).click();
   await button('Save').click();
-  for (const path of ['', 'progress', 'exercise/flat-press', 'history', 'settings', 'collection', 'collection/looks']) { await open(path); await check(`${path || 'today'}, light`); }
+  for (const path of ['', 'stretch', 'stretch/hips', 'progress', 'exercise/flat-press', 'history', 'settings', 'collection', 'collection/looks']) { await open(path); await check(`${path || 'today'}, light`); }
   await open('');
   await setPain('pain-before', 1);
   await button('Start workout').click();

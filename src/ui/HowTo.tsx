@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useOnline } from '../app/hooks';
 import type { ExerciseId, Variant } from '../config/exercises';
-import { FOOT_NOTES, howTo } from '../config/howto';
+import { howTo } from '../config/howto';
 import { localDate, store, useExercise } from '../app/store';
 import { exercisesFor } from '../config/plan';
 import { VARIANT_CUE } from '../logic/describe';
@@ -12,7 +12,7 @@ export function HowToSheet({ id, variant = 'standard', onClose }:
   const [video, setVideo] = useState(false);
   const online = useOnline();
   const ex = useExercise()(id);
-  const { cues, videoId } = howTo(ex);
+  const { steps, feel, watch, feet, videoId, videoNote } = howTo(ex);
   useEffect(() => {
     store.mark('seen', { [`howto:${id}`]: localDate() });
     const { plan, useLegExtension, seen } = store.get().settings;
@@ -21,12 +21,17 @@ export function HowToSheet({ id, variant = 'standard', onClose }:
   }, [id]);
   return (
     <Sheet title={ex.name} onClose={onClose}>
-      <ul className="cues">
-        {variant !== 'standard' && <li><strong>{VARIANT_CUE[variant]}</strong></li>}
-        {cues.length === 0 && <li>No notes yet. You can add some in Settings, under Edit workouts.</li>}
-        {cues.map((c) => <li key={c}>{c}</li>)}
-      </ul>
-      <div className="foot-notes">{FOOT_NOTES.map((n) => <p key={n}>{n}</p>)}</div>
+      {variant !== 'standard' && <p className="today-only"><strong>This time:</strong> {VARIANT_CUE[variant]}</p>}
+      {steps.length === 0 ? <p>No notes yet. You can add some in Settings, under Edit workouts.</p>
+        : <ol className="cues">{steps.map((c) => <li key={c}>{c}</li>)}</ol>}
+      {(feel || watch || feet) && (
+        <dl className="tips">
+          {feel && <div><dt>Feel it</dt><dd>{feel}</dd></div>}
+          {watch && <div><dt>Watch for</dt><dd>{watch}</dd></div>}
+          {feet && <div><dt>Feet</dt><dd>{feet}</dd></div>}
+        </dl>
+      )}
+      {videoNote && <p className="quiet small">{videoNote}</p>}
       {/* Nothing is loaded from YouTube until the button is tapped. */}
       {video && videoId && online && (
         <div className="video">
@@ -35,7 +40,7 @@ export function HowToSheet({ id, variant = 'standard', onClose }:
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
         </div>
       )}
-      {videoId && !online && <p className="quiet">Videos need an internet connection. The cues above work offline.</p>}
+      {videoId && !online && <p className="quiet">Videos need an internet connection. The steps above work offline.</p>}
       {videoId && online && (
         <button className="btn white" onClick={() => setVideo(!video)}>{video ? 'Hide video' : 'Show video'}</button>
       )}

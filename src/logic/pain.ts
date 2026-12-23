@@ -37,6 +37,7 @@ const STAND_INS: Readonly<Record<string, readonly ExerciseId[]>> = {
   'one-arm-row': ['chest-row'],
   'goblet-squat': ['shoulder-press', 'lateral-raise'],
   'romanian-deadlift': ['rear-delt-fly', 'chest-row'],
+  'triceps-kickback': ['close-grip-press', 'floor-press'],
   'glute-bridge': ['dead-bug', 'ab-roller'],
   'side-leg-raise': ['dead-bug', 'ab-roller'],
   'leg-extension': ['dead-bug', 'ab-roller'],

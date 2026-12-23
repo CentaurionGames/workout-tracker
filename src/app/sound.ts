@@ -22,6 +22,9 @@ export function playRestOver(): void {
   });
 }
 
+/** One soft, low note: settle into the stretch now. */
+export const playStretchStart = (): void => tone(440, 0.6, 0.2);
+
 /** One short tone. */
 function tone(hz: number, seconds: number, loud: number, type: OscillatorType = 'sine', delay = 0): void {
   if (!audio) return;

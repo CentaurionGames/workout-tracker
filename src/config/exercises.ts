@@ -73,7 +73,7 @@ const ROWS: Exercise[] = [
   define({ id: 'rear-delt-fly', name: 'Rear-delt fly', muscle: 'shoulders', sets: 2, lo: 12, hi: 20, startKg: 3.5, restSeconds: 60 }),
   define({ id: 'dead-bug', name: 'Dead bug', muscle: 'core', sets: 2, lo: 8, hi: 12, startKg: 0, restSeconds: 60, ladder: 'variant', harderVariant: 'slow-lower', sides: 2 }),
   // Other ways to train triceps, without the deep stretch of the overhead one.
-  define({ id: 'triceps-kickback', name: 'Triceps kickback', muscle: 'arms', sets: 2, lo: 10, hi: 15, startKg: 3.5, restSeconds: 60 }),
+  define({ id: 'triceps-kickback', name: 'Triceps kickback', muscle: 'arms', sets: 2, lo: 10, hi: 15, startKg: 3.5, restSeconds: 60, implements: 1, sides: 2, footLoad: true }),
   define({ id: 'close-grip-press', name: 'Close-grip press', muscle: 'arms', sets: 2, lo: 8, hi: 12, startKg: 8, restSeconds: 75 }),
   define({ id: 'floor-press', name: 'Close-grip floor press', muscle: 'arms', sets: 2, lo: 8, hi: 12, startKg: 8, restSeconds: 75 }),
   // Off by default. Settings only allows it once every safety item is ticked.
