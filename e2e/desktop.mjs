@@ -9,7 +9,7 @@ const vite = await createServer({ server: { middlewareMode: true }, appType: 'cu
 const { simulate } = await vite.ssrLoadModule('/tests/simulate.ts');
 const { toBackup } = await vite.ssrLoadModule('/src/data/backup.ts');
 await vite.close();
-const today = new Date().toLocaleDateString('en-CA');
+const today = new Date(Date.now() - 4 * 3_600_000).toLocaleDateString('en-CA'); // The app's day starts at 4 am.
 const year = toBackup(simulate(365, today));
 
 const browser = await chromium.launch({ channel: 'chrome' });

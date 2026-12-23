@@ -188,7 +188,6 @@ input[type=range].unset::-webkit-slider-thumb { border-color: #59636E; backgroun
 .pill { flex: 1; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-weight: 600; padding: 0;
   border: 2px solid var(--edge-low); color: var(--quiet); background: transparent; transition: background-color .35s, border-color .35s, color .35s, transform .18s; }
 .pill.done { background: var(--done); border-color: var(--done); color: #fff; animation: pop .4s var(--spring); } .pill.now { border-color: var(--blue); } .pill.now:not(.done) { color: var(--text); }
-.warm { display: flex; flex-direction: column; gap: 14px; } .warm li { display: flex; flex-direction: column; }
 
 /* Sheets */
 .sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 480px; max-height: calc(100dvh - var(--top) - 20px); color: inherit;

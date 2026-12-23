@@ -21,7 +21,8 @@ import { nextExercise, nextSet, workoutOrder } from '../logic/workout';
 import { Icon, Rolling, Sheet, SwapSheet } from './bits';
 import { Dial } from './Dial';
 import { EndPanel } from './EndPanel';
-import { HowToSheet } from './HowTo';
+import { ARM_CIRCLES } from '../config/howto';
+import { HowToSheet, MoveSheet } from './HowTo';
 import { PainHelp } from './PainHelp';
 import { Rival } from './Rival';
 
@@ -308,6 +309,7 @@ function Keys({ active, onReps, onWeight, onEnter }:
 function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; onDone: () => void }) {
   const app = useApp();
   const exercise = useExercise();
+  const [open, setOpen] = useState<ExerciseId | 'arms' | null>(null);
   // The first push, the first pull and the first standing leg lift that use dumbbells, in workout order.
   const firstFor = (...muscles: string[]) => order.find((x) => exercise(x).ladder === 'dial' && muscles.includes(exercise(x).muscle)
     && (exercise(x).muscle !== 'legs' || exercise(x).footLoad));
@@ -315,18 +317,28 @@ function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; 
   const easy = order.filter((x) => picked.has(x));
   return (
     <div className="stack grow centre">
-      <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged.</p></div>
-      <ol className="panel warm">
-        <li><strong>Arm circles</strong><span className="quiet">10 each way, sitting down</span></li>
+      <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged. Tap one to see how.</p></div>
+      <ol className="list panel">
+        <li>
+          <button className="list-main" onClick={() => setOpen('arms')}>
+            <strong>Arm circles</strong><span className="quiet">10 each way, sitting down</span>
+          </button>
+          <Icon name="next" />
+        </li>
         {easy.map((x) => (
           <li key={x}>
-            <strong>{exercise(x).name}, one easy set</strong>
-            <span className="quiet">{warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg, about half weight</span>
+            <button className="list-main" onClick={() => setOpen(x)}>
+              <strong>{exercise(x).name}, one easy set</strong>
+              <span className="quiet">{warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg, about half weight</span>
+            </button>
+            <Icon name="next" />
           </li>
         ))}
       </ol>
       <button className="btn big-btn primary" onClick={onDone}>I'm warm, start set 1</button>
       <button className="text-link" onClick={onDone}>Skip warm-up</button>
+      {open === 'arms' ? <MoveSheet title="Arm circles" how={ARM_CIRCLES} onClose={() => setOpen(null)} />
+        : open && <HowToSheet id={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

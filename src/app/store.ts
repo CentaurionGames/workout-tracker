@@ -3,7 +3,8 @@ import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, join, keepMarks, LocalStorage, type Marks, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
-import { adjustmentId, setId, type Adjustment, type History, type LocalDate, type LoggedSet, type PushupSet, type PushupStyle, type Session, type SkippedExercise } from '../data/types';
+import { adjustmentId, setId, type Adjustment, type History, type LoggedSet, type PushupSet, type PushupStyle, type Session, type SkippedExercise } from '../data/types';
+import { localDate } from '../logic/dates';
 import { painSwaps, skipRestForPain } from '../logic/pain';
 import { THIS_DEVICE } from './device';
 import { indexOf, nextWorkout, SetIndex } from '../logic/sessions';
@@ -17,10 +18,7 @@ export interface AppState extends AppData {
   undo: { text: string; changes: Change[] } | null;
 }
 
-export function localDate(now = new Date()): LocalDate {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+export { localDate };
 
 const newId = (): string =>
   `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), '')}`;

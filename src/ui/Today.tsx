@@ -9,6 +9,7 @@ import { levelFor, xpForLevel } from '../game/levels';
 import { CRATES } from '../game/secrets';
 import { occasion, surprisePair } from '../game/show';
 import { addDays, longDate, minutesFor, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
+import { isLateNight } from '../logic/dates';
 import { needsMorningCheck, painPlan, painSkips, painSwaps } from '../logic/pain';
 import { exerciseState } from '../logic/progression';
 import { countsAsFinished, finishedToday, indexOf, nextWorkout } from '../logic/sessions';
@@ -16,7 +17,7 @@ import { streak } from '../logic/streak';
 import { setCounts, workoutOrder } from '../logic/workout';
 import { Icon, PainScale, Sheet, SwapSheet } from './bits';
 import { stars } from './Collection';
-import { Hat, Lodger, YearSummary } from './Extras';
+import { DayNote, Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
 import { PainHelp } from './PainHelp';
 import { PushupCard } from './Pushups';
@@ -82,7 +83,7 @@ export function Today() {
   return (
     <main className="page today">
       <header className="row">
-        <div className="quiet">{longDate(today)}</div>
+        <div className="quiet">{longDate(today)}{isLateNight() && <span className="small late">Still counts until 4 am</span>}</div>
         {!wide && (
           <div className="row gap8">
             {extras ? <a className="badge plain" href="#/collection">Level {level}{stars(level)}{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{special.birthday > 0 && <Hat />}<Lodger today={today} /></a>
@@ -109,7 +110,7 @@ export function Today() {
       {extras && !active && (shown.waiting.length > 0 ? <a className="crate-hint" href="#/collection">{shown.waiting.length === 1 ? 'A crate is' : `${shown.waiting.length} crates are`} waiting to be opened</a>
         : until <= 3 && journey.sessions > 0 && <p className="quiet small">A crate in {until} {until === 1 ? 'session' : 'sessions'}</p>)}
       {extras && special.birthday > 0 && <YearSummary years={special.birthday} />}
-      {extras && special.leapDay && shown.opened.has('crate:6') && <p className="quiet small">Pip Sixpence insists that today does not count. It does.</p>}
+      {extras && !active && <DayNote day={special} />}
 
       {isIosBrowser && !app.settings.installHintHidden && !active && (
         <section className="panel">

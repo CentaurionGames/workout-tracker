@@ -38,8 +38,10 @@ export function Rival({ state }: { state: ExerciseState }) {
     );
   }
   const left = Math.round(fight.health * 100);
+  const flipped = occasion(localDate(), undefined).friday13;
   return <>
-    <button className={`rival${occasion(localDate(), undefined).friday13 ? ' upside-down' : ''}`} onClick={() => setOpen(true)}>
+    <button className={`rival${flipped ? ' upside-down' : ''}`} onClick={() => setOpen(true)}>
+      {flipped && <span className="hanging"><BossArt id={fight.boss.id} size={34} /></span>}
       <span>{fight.boss.name.split(',')[0]}</span>
       <div className="rival-bar"><div style={{ transform: `scaleX(${fight.health})` }} /></div>
       <span className="small">{fight.beaten ? 'Beaten' : `${left}%`}</span>
@@ -49,18 +51,19 @@ export function Rival({ state }: { state: ExerciseState }) {
         <BossArt id={fight.boss.id} exerciseId={state.exerciseId} rematch={fight.rematch} size={92} /><div><strong>{fight.boss.name}</strong><p>“{fight.rematch ? REMATCH : fight.boss.entrance}”</p></div>
       </div>
     )}
-    {open && <Sheet title={fight.boss.name} onClose={() => setOpen(false)}><Card fight={fight} exerciseId={state.exerciseId} guards={state.next!.kg} /></Sheet>}
+    {open && <Sheet title={fight.boss.name} onClose={() => setOpen(false)}><Card fight={fight} exerciseId={state.exerciseId} guards={state.next!.kg} flipped={flipped} /></Sheet>}
   </>;
 }
 
-function Card({ fight, exerciseId, guards }: { fight: BossFight; exerciseId: string; guards: number }) {
+function Card({ fight, exerciseId, guards, flipped }: { fight: BossFight; exerciseId: string; guards: number; flipped: boolean }) {
   const { boss, beaten, staggered, health, rematch } = fight;
   const line = beaten ? ALREADY_BEATEN : staggered ? boss.staggered : health <= 0.5 ? boss.half : rematch ? REMATCH : boss.entrance;
   return (
     <div className="stack rival-card">
-      <BossArt id={boss.id} exerciseId={exerciseId} rematch={rematch} size="min(60vw, 240px)" />
+      <span className={flipped ? 'hanging' : ''}><BossArt id={boss.id} exerciseId={exerciseId} rematch={rematch} size="min(60vw, 240px)" /></span>
       {COSTUMES[exerciseId] && boss.kg && <p className="quiet">{COSTUMES[exerciseId]}</p>}
       <p className="said">{beaten ? line : `“${line}”`}</p>
+      {flipped && <p className="quiet">It is Friday the 13th. Nobody will say who tied the rope.</p>}
       <div className="rival-bar" role="img" aria-label={beaten ? 'Beaten' : `${Math.round(health * 100)}% left`}><div style={{ transform: `scaleX(${health})` }} /></div>
       <p className="quiet">{beaten ? '' : staggered ? 'Staggered. Hit the top of the range on every set once more to finish it.'
         : `Guards ${boss.kg ? `${guards} kg` : 'the next version'}. Hit the top of the range on every set, two sessions in a row.`}</p>

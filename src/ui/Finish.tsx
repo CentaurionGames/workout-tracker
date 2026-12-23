@@ -3,7 +3,7 @@ import { go, reducedMotion } from '../app/hooks';
 import { journeyOf, useRewards } from '../app/rewards';
 import { historyOf, localDate, store, useApp, useExercise } from '../app/store';
 import { shortName, workoutName } from '../config/plan';
-import { SmallArt } from '../game/art';
+import { BossArt, SmallArt } from '../game/art';
 import { kgLifted } from '../game/journey';
 import { crateOf, type Crate as CrateInfo } from '../game/secrets';
 import { news, occasion } from '../game/show';
@@ -12,7 +12,8 @@ import { XP, xpBySession } from '../game/xp';
 import { longDate, nextPlannedDay, weekdayName } from '../logic/describe';
 import { countsAsFinished, indexOf, inOrder, nextWorkout } from '../logic/sessions';
 import { stretchMinutes } from '../logic/stretch';
-import { Crate, tonnes, WriteNote } from './Crate';
+import { Crate, WriteNote } from './Crate';
+import { YearStats } from './Extras';
 import { afterRoutine } from './Stretch';
 import { Moment, newsLine } from './Moments';
 
@@ -84,7 +85,8 @@ export function Finish({ id }: { id: string }) {
   ];
   const extra = extras === 'off' ? [] : rewards.slice(0, 4).map((r) => ({ id: r.id, ...newsLine(r, shown.has) }));
   const more = extras === 'off' ? 0 : rewards.length - extra.length;
-  const days = extras === 'off' ? [] : dayLines(app, session.id);
+  const past = extras === 'off' ? null : lastYear(app, session.id);
+  const leapDay = extras !== 'off' && occasion(session.localDate, undefined).leapDay;
   return (
     <main className="finish" onPointerDown={() => setPart(1)}>
       {playing && part === 1 && <Moment reward={moment!} onClose={() => setPlaying(false)} />}
@@ -102,10 +104,17 @@ export function Finish({ id }: { id: string }) {
       <div className="finish-lines">
         {lines.filter(([, v]) => v > 0).map(([text, v]) => <div className="row" key={text}><span>{text}</span><strong>{v}</strong></div>)}
         <div className="row"><span>Next workout</span><strong>{weekdayName(nextPlannedDay(session.localDate, plan.days))}, {shortName(workoutName(nextWorkout(historyOf(app)), plan))}</strong></div>
-        {days.map((text) => <div key={text}>{text}</div>)}
+        {leapDay && <div className="news"><BossArt id="pip" size={44} /><span>Pip Sixpence insists that today does not count. It does.</span></div>}
         {extra.map((l) => <div className="news" key={l.id}>{l.art}<span>{l.text}</span></div>)}
         {more > 0 && <div>And {more} more in your collection.</div>}
       </div>
+      {past && (
+        <section className="finish-card"><div className="grow">
+          <strong className="year-title">That was {past.year}</strong>
+          <YearStats {...past} />
+          <span className="quiet">First session of the new year, done.</span>
+        </div></section>
+      )}
       {crate && !playing && (
         <section className="finish-card">
           <SmallArt id="closed" size={64} /><div className="grow"><strong>A crate has arrived</strong><div className="row gap8">
@@ -130,22 +139,21 @@ export function Finish({ id }: { id: string }) {
 const xpNote = (s: { notes: unknown[]; seen: Record<string, string>; found: Record<string, string> }): boolean =>
   s.notes.length === 0 && !s.seen['letter:asked'] && !s.found['crate:8'];
 
-/** A line for the few days of the year that get one. */
-function dayLines(app: ReturnType<typeof useApp>, id: string): string[] {
+/** Last year's totals, for the first session of a new one. */
+function lastYear(app: ReturnType<typeof useApp>, id: string) {
   const index = indexOf(historyOf(app));
   const finished = inOrder(app.sessions).filter((s) => countsAsFinished(s, index));
   const at = finished.findIndex((s) => s.id === id);
   const session = finished[at];
-  if (!session) return [];
+  if (!session) return null;
   const year = session.localDate.slice(0, 4);
   const before = finished[at - 1];
-  const lines: string[] = [];
   if (before && before.localDate.slice(0, 4) < year) {
     const then = before.localDate.slice(0, 4);
     const all = finished.filter((s) => s.localDate.startsWith(then));
     const kg = all.reduce((sum, s) => sum + kgLifted(app.sets.filter((x) => x.sessionId === s.id), (x) => index.def(s, x)), 0);
-    lines.push(`In ${then} you did ${all.length} ${all.length === 1 ? 'session' : 'sessions'} and lifted ${tonnes(kg)}.`);
+    const ids = new Set(all.map((s) => s.id));
+    return { year: then, sessions: all.length, sets: app.sets.filter((x) => ids.has(x.sessionId)).length, kg };
   }
-  if (occasion(session.localDate, undefined).leapDay) lines.push('Pip Sixpence insists that today does not count. It does.');
-  return lines;
+  return null;
 }

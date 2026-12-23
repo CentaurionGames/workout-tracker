@@ -45,6 +45,13 @@ await button('Start workout').click();
 // Warm-up, then the dial.
 await has('Warm up first');
 await shot('03-warm-up');
+for (const [name, step] of [['Arm circles', 'Draw small circles forwards'], ['one easy set', 'Watch for']]) {
+  await button(name).first().click();
+  await has(step);
+  await pause(500);
+  await button('Close').click();
+  await pause(500);
+}
 await button("I'm warm, start set 1").click();
 await has('Aim for 8 reps');
 await pause(600);

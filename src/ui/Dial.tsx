@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { prepareSound } from '../app/sound';
-import { DialSkin, DialStill, RestScene, Snow } from '../game/skins';
+import { DialSkin, DialStill, RestScene, Snow, Snowfall } from '../game/skins';
 
 const STEP = 24; // Degrees between settings.
 const HOLD_MS = 3000;
@@ -47,6 +47,9 @@ export function Dial({ weights, kg, onChange, locked, rest, finish, number = 'pl
     lastKg.current = kg;
     setMelted(true);
   }, [kg]);
+  // Fresh snow settles while resting. After the check above, as the weight often changes at the same moment.
+  const resting = rest !== null;
+  useEffect(() => { if (resting) setMelted(false); }, [resting]);
   const show = (degrees: number) => {
     // Straight to the elements, so the dial keeps up with the finger without waiting for a render.
     for (const el of [ring.current!, skin.current!]) el.style.transform = `rotate(${degrees}deg)`;
@@ -92,7 +95,6 @@ export function Dial({ weights, kg, onChange, locked, rest, finish, number = 'pl
     show(-index * STEP);
   };
 
-  const resting = rest !== null;
   const transform = `rotate(${turn.current ? turn.current.degrees : -index * STEP}deg)`;
   return (
     <div className={`dial${locked ? ' locked' : ''}${resting ? ' resting' : ''}${dragging ? ' dragging' : ''}`} data-finish={finish} data-number={number} data-scene={resting ? scene : undefined}
@@ -100,6 +102,7 @@ export function Dial({ weights, kg, onChange, locked, rest, finish, number = 'pl
       <div ref={skin} className="dial-skin" aria-hidden="true" style={{ transform }}><DialSkin finish={finish} /></div>
       <div className="dial-still" aria-hidden="true"><DialStill finish={finish} /></div>
       <div className="dial-hub" aria-hidden="true" />
+      {snow && (!resting || scene === 'ring') && <Snowfall left={resting ? Math.min(1, rest) : null} />}
       <div className="dial-pill" aria-hidden="true" />
       <div ref={ring} className="dial-ring" aria-hidden="true"
         style={{ transform }}>

@@ -261,6 +261,18 @@ export const HOW_TO: Record<BuiltInId, HowTo> = {
   },
 };
 
+/** Only in the warm-up, so it is not an exercise that can be planned or logged. */
+export const ARM_CIRCLES: HowTo = {
+  steps: [
+    'Sit tall on the bench with both feet flat.',
+    'Lift your arms out to the sides, a little below shoulder height.',
+    'Draw small circles forwards, and let them grow bigger as you go. Do 10.',
+    'Do 10 more backwards.',
+  ],
+  feel: 'Shoulders getting loose and warm, not tired.',
+  watch: 'Shoulders creeping up to your ears. If it pinches, make the circles smaller or lower your arms.',
+};
+
 export const howTo = (ex: Exercise): HowTo =>
   (HOW_TO as Record<string, HowTo>)[ex.id] ?? { steps: ex.cues ?? [], ...(ex.videoId ? { videoId: ex.videoId } : {}) };
 

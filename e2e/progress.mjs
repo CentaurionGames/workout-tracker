@@ -14,7 +14,7 @@ const { toBackup } = await vite.ssrLoadModule('/src/data/backup.ts');
 await vite.close();
 const folder = mkdtempSync(join(tmpdir(), 'workouts-'));
 const file = join(folder, 'made-up.json');
-const today = new Date().toLocaleDateString('en-CA');
+const today = new Date(Date.now() - 4 * 3_600_000).toLocaleDateString('en-CA'); // The app's day starts at 4 am.
 writeFileSync(file, toBackup(simulate(365, today)));
 
 const browser = await chromium.launch({ channel: 'chrome' });

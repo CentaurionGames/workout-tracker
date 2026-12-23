@@ -36,10 +36,61 @@ export const DialStill = memo(({ finish }: { finish: string }) => {
   return <svg viewBox="0 0 600 300" preserveAspectRatio="none"><path d={land} fill="#2B6B4C" /><path d={land} transform="translate(300 0)" fill="#2B6B4C" /></svg>;
 });
 
-export const Snow = ({ gone }: { gone: boolean }) => (
-  <svg className={`snow${gone ? ' gone' : ''}`} viewBox="0 0 240 46" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M4 46C20 20 70 2 120 2s100 18 116 44c-8-2-12-12-22-12s-12 6-22 2-14-14-26-12-12 8-22 4-12-8-24-8-14 10-26 8-12-6-24-2-10 14-22 12-12-4-20 2-14 2-24 8z" />
+/* The snow follows the rim: thin at both ends, and never lower than the top of the numbers. Two pieces, so it can break in the middle. */
+const SNOW_ENDS = 46;
+const SNOW_BREAK = 5;
+const around = (radius: number, degrees: number) => {
+  const a = (degrees * Math.PI) / 180;
+  return `${(150 + radius * Math.sin(a)).toFixed(1)} ${(150 - radius * Math.cos(a)).toFixed(1)}`;
+};
+const snowPiece = (from: number, to: number): string => {
+  const steps = Array.from({ length: Math.round(Math.abs(to - from)) + 1 }, (_, i) => from + i * Math.sign(to - from));
+  const depth = (d: number) => Math.sqrt(Math.max(0, 1 - (d / SNOW_ENDS) ** 2));
+  const top = steps.map((d) => around(148 + depth(d) * (9 + 1.6 * Math.sin(d * 0.21 + 1) + 0.9 * Math.sin(d * 0.47)), d));
+  const under = steps.map((d) => around(148 - depth(d) * (4.6 + 2 * Math.sin(d * 0.36 + 2) + 1.3 * Math.sin(d * 0.83)), d)).reverse();
+  return `M${[...top, ...under].join('L')}Z`;
+};
+const SNOW = [snowPiece(-SNOW_ENDS, SNOW_BREAK), snowPiece(SNOW_BREAK, SNOW_ENDS)];
+
+/** Settles on the rim, and slides off both ways when the dial is turned. */
+export const Snow = memo(({ gone }: { gone: boolean }) => (
+  <svg className={`snow${gone ? ' gone' : ''}`} viewBox="0 0 300 300" aria-hidden="true">
+    <defs>
+      <linearGradient id="snow-lit" gradientUnits="userSpaceOnUse" x1="0" y1="-10" x2="0" y2="46">
+        <stop offset="0" stopColor="#FFFFFF" /><stop offset=".45" stopColor="#EAF2FB" /><stop offset="1" stopColor="#AFC6E0" />
+      </linearGradient>
+    </defs>
+    {SNOW.map((d, i) => (
+      <g key={i} className={i ? 'right' : 'left'}>
+        <path d={d} fill="#04101F" opacity=".38" transform="translate(0 2.5)" /><path d={d} fill="url(#snow-lit)" />
+        {(i ? [[24, 152], [35, 150]] : [[-31, 151], [-17, 154], [-4, 151]]).map(([deg, r]) => (
+          <path key={deg} className="glint" style={{ animationDelay: `${deg! / 9}s` }} d="M0-3.4Q.5-.5 3.4 0 .5.5 0 3.4-.5.5-3.4 0-.5-.5 0-3.4z" transform={`translate(${around(r!, deg!)})`} />
+        ))}
+      </g>
+    ))}
   </svg>
+));
+
+const FLAKES = Array.from({ length: 16 }, (_, i) => ({
+  left: (i * 61) % 100, size: 2 + ((i * 7) % 5) * 0.8, time: 9 + ((i * 5) % 8), wait: -((i * 29) % 17), sway: 8 + ((i * 11) % 14),
+}));
+
+/** Falls inside the dial, behind the numbers. During a rest it gathers at the bottom: `left` runs from 1 to 0. */
+export const Snowfall = ({ left }: { left: number | null }) => (
+  <div className="snowfall" aria-hidden="true">
+    {FLAKES.map((f, i) => (
+      <i key={i} style={{ left: `${f.left}%`, animationDuration: `${f.time}s`, animationDelay: `${f.wait}s` }}>
+        <b style={{ width: f.size, height: f.size, animationDuration: `${f.time / 3}s`, ['--sway' as string]: `${f.sway}px` }} />
+      </i>
+    ))}
+    {left !== null && (
+      <svg viewBox="0 0 300 300" aria-hidden="true" style={{ transform: `translateY(${(left * 24).toFixed(2)}%)` }}>
+        <path d="M0 232C46 214 88 238 132 230S214 208 300 228V360H0z" fill="#6F8BAB" />
+        <path d="M0 246C60 232 104 252 156 242S246 232 300 246V360H0z" fill="#B9CDE2" />
+        <path d="M0 262C44 250 110 264 168 256S262 254 300 262V360H0z" fill="#EAF2FB" />
+      </svg>
+    )}
+  </div>
 );
 
 /** What fills the dial during a rest. `left` runs from 1 to 0. */

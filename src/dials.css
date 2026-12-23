@@ -43,9 +43,19 @@
 [data-number='scoreboard'] .dial-n { font-size: calc(68 * var(--u)); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 700; letter-spacing: -.04em; padding: 0 .16em; border-radius: .14em; background: #0B0C0E; color: #FFC46B; box-shadow: inset 0 0 0 2px #2A2F35; background-image: linear-gradient(transparent 49%, #000 49% 51%, transparent 51%); }
 [data-number='engraved'] .dial-n { font-weight: 700; text-shadow: 0 1px 0 rgba(255,255,255,.35), 0 -1px 0 rgba(0,0,0,.55); letter-spacing: -.03em; }
 
-/* Snow rests on top until the dial is turned. */
-.snow { position: absolute; left: 10%; right: 10%; top: calc(-9 * var(--u)); height: calc(46 * var(--u)); pointer-events: none; transition: transform .9s cubic-bezier(.5,0,.9,.6), opacity .9s; }
-.snow path { fill: #fff; } .snow.gone { transform: translate(38%, 90%) rotate(38deg); opacity: 0; }
+/* Snow rests on the rim until the dial is turned, then slides off both ways. */
+.snow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity .6s .3s; }
+.snow g { transform-origin: 150px 150px; } .snow.gone g { transition: transform .9s cubic-bezier(.5,0,.9,.6), opacity .5s .4s; opacity: 0; }
+.snow.gone .left { transform: rotate(-58deg) translateY(-6px); } .snow.gone .right { transform: rotate(52deg) translateY(-6px); }
+.glint { fill: #fff; stroke: #8FB4DC; stroke-width: .5; animation: glint 3.6s ease-in-out infinite; }
+/* The rest timer's ring runs through the same place. */
+.resting .snow { opacity: 0; transition: opacity .3s; }
+.snowfall { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+/* Kept inside the timer's ring. */
+.resting .snowfall { inset: calc(13 * var(--u)); }
+.snowfall i { position: absolute; top: 0; height: 100%; animation: snowfall linear infinite; }
+.snowfall b { display: block; border-radius: 50%; background: #E6F0FB; opacity: .5; animation: sway ease-in-out infinite alternate; }
+.snowfall svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: transform 1s linear; }
 /* Rest scenes */
 .scene { position: absolute; inset: calc(9 * var(--u)); border-radius: 50%; overflow: hidden; opacity: 0; pointer-events: none; background: #0B0F16; transition: opacity .3s; } .resting .scene { opacity: 1; }
 .scene .sea { position: absolute; inset: 0; transition: transform 1s linear; } .scene .sea path { fill: #17546B; } .scene .lit { fill: #8C93A0; }
@@ -54,6 +64,10 @@
 .singer { position: absolute; left: 50%; bottom: calc(14 * var(--u)); transform: translateX(-50%); }
 .sleeper { position: absolute; right: -4px; top: -8px; pointer-events: none; animation: breathe 4s ease-in-out infinite; transform-origin: 50% 100%; }
 
+@keyframes snowfall { from { transform: translateY(-4%); } to { transform: translateY(104%); } }
+@keyframes sway { to { transform: translateX(var(--sway)); } }
+@keyframes glint { 0%, 70%, 100% { opacity: 0; scale: .4; } 85% { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .snowfall i, .glint { display: none; } }
 @keyframes drift { to { transform: translate(7%, -6%) rotate(14deg); } }
 @keyframes spin-world { to { transform: translateX(-50%); } }
 @keyframes rune { 50% { opacity: .45; } }

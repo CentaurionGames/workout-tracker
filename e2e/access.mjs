@@ -8,7 +8,7 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws
 const { simulate } = await vite.ssrLoadModule('/tests/simulate.ts');
 const { toBackup } = await vite.ssrLoadModule('/src/data/backup.ts');
 await vite.close();
-const year = toBackup(simulate(365, new Date().toLocaleDateString('en-CA')));
+const year = toBackup(simulate(365, new Date(Date.now() - 4 * 3_600_000).toLocaleDateString('en-CA')));
 const browser = await chromium.launch({ channel: 'chrome' });
 const problems = new Set();
 
@@ -33,6 +33,9 @@ async function contrast(page, where) {
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       // Covered by something, such as the bottom tabs. The dial's words let touches through, so count those.
       if (top && !top.contains(el) && !el.contains(top) && !el.closest('.dial-text, .chart')) continue;
+      // Partly under the message that offers Undo for a few seconds.
+      const toast = !el.closest('.toast') && document.querySelector('.toast')?.getBoundingClientRect();
+      if (toast && r.right > toast.left && r.left < toast.right && r.bottom > toast.top && r.top < toast.bottom) continue;
       let alpha = 1;
       for (let p = el; p; p = p.parentElement) alpha *= Number(getComputedStyle(p).opacity);
       if (alpha === 0) continue;

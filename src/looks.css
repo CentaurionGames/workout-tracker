@@ -11,7 +11,7 @@
 
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rest-line); margin-left: 7px; flex: none; vertical-align: middle; }
 a.badge { position: relative; display: inline-flex; align-items: center; min-height: 44px; border-radius: 22px; } .level-link { position: relative; display: inline-flex; align-items: center; min-height: 44px; }
-.hat { position: absolute; top: -17px; left: 10px; transform: rotate(-14deg); } .level-link .hat { top: -12px; left: -8px; } .lodger { position: absolute; top: -21px; right: 8px; pointer-events: none; }
+.hat { position: absolute; top: -14px; left: 10px; transform: rotate(-14deg); } .level-link .hat { top: -12px; left: -8px; } .lodger { position: absolute; top: -21px; right: 8px; pointer-events: none; }
 .crate-hint { display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0; font-size: 15px; font-weight: 600; text-decoration: none; }
 .title-now { font-weight: 600; color: var(--link); } .centre-text { text-align: center; } .centred { margin: 0 auto; }
 .said { font-size: 20px; line-height: 1.35; text-wrap: balance; }
@@ -25,8 +25,18 @@ a.badge { position: relative; display: inline-flex; align-items: center; min-hei
 .rival { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: -6px 0; padding: 0; width: 100%; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 600; }
 .rival-bar { flex: 1; width: 100%; height: 7px; border-radius: 4px; background: var(--track); overflow: hidden; } .rival-bar div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--blue), var(--bar-end)); transform-origin: 0 0; transition: transform .6s var(--glide); }
 .rival.upside-down .rival-bar { transform: rotate(180deg); }
+/* Hung by the feet, swinging a little. */
+.hanging { position: relative; display: block; flex: none; transform-origin: 50% 0; animation: hang 3.2s ease-in-out infinite alternate; } .hanging .art { transform: rotate(180deg); }
+.hanging::before { content: ''; position: absolute; left: calc(50% - 1px); bottom: 92%; width: 2px; height: 14px; background: var(--quiet); }
+@keyframes hang { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.late { display: block; }
+.day-note { display: flex; align-items: center; gap: 16px; } .day-note > :first-child { flex: none; } .day-note p { margin: 2px 0 0; }
+.year { position: relative; overflow: hidden; padding-top: 46px; } .bunting { position: absolute; top: 0; left: 0; width: 100%; height: 40px; }
+.year-title { font-size: 20px; letter-spacing: -.02em; line-height: 1.25; }
+.year-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; } .year-stats div { display: flex; flex-direction: column; min-width: 0; }
+.year-stats strong { font-size: 28px; letter-spacing: -.04em; line-height: 1.15; } .year-stats span { font-size: 14px; line-height: 1.25; color: var(--quiet); }
 .workout:has(> .rival) { --dial: clamp(170px, min(100vw - 90px, 100dvh - var(--top) - var(--bottom) - 508px), 300px); }
-.entrance { position: absolute; z-index: 3; left: 16px; right: 16px; top: calc(var(--top) + 70px); max-width: 448px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 26px; background: var(--sheet); box-shadow: inset 0 1px 0 var(--shine), 0 24px 50px -12px #000; animation: enter 2.4s var(--glide) both; }
+.entrance { position: absolute; z-index: 3; left: 16px; right: 16px; top: calc(var(--top) + 70px); max-width: 448px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 26px; background: var(--sheet); box-shadow: inset 0 1px 0 var(--shine), 0 14px 30px -14px var(--drop); animation: enter 2.4s var(--glide) both; }
 .entrance strong { font-size: 18px; line-height: 1.2; display: block; } .entrance p { margin-top: 5px; }
 .rival-card { align-items: center; text-align: center; }
 .workout > .sleeper, .dial-area .sleeper { right: calc(50% - var(--dial) / 2 - 8px); top: auto; bottom: 0; }
