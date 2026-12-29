@@ -16,7 +16,7 @@ const has = async (t) => {
   for (let i = 0; i < 20 && !(await text()).includes(t); i++) await page.waitForTimeout(100);
   assert.ok((await text()).includes(t), `expected "${t}" in:\n${await text()}`);
 };
-const card = page.getByRole('region', { name: 'Pushups' });
+const card = page.locator('a.pushup-card');
 
 await page.goto(url);
 await has('Workout A');
@@ -26,7 +26,7 @@ assert.ok((await card.innerText()).includes('0 / 30 this week'));
 await page.waitForTimeout(500);
 await shot('pushups-01-card');
 
-await page.getByRole('link', { name: 'Log pushups' }).click();
+await card.click();
 await has('Hands on the bench');
 await shot('pushups-02-page');
 for (let i = 0; i < 2; i++) await button('One more').click();

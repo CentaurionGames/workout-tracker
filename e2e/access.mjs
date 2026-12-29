@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 const [url, only] = process.argv.slice(2);
+if (only && !['phone', 'computer'].includes(only)) throw new Error('The second word can only be phone or computer');
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
 const { simulate } = await vite.ssrLoadModule('/tests/simulate.ts');
 const { toBackup } = await vite.ssrLoadModule('/src/data/backup.ts');
@@ -36,6 +37,9 @@ async function contrast(page, where) {
       // Partly under the message that offers Undo for a few seconds.
       const toast = !el.closest('.toast') && document.querySelector('.toast')?.getBoundingClientRect();
       if (toast && r.right > toast.left && r.left < toast.right && r.bottom > toast.top && r.top < toast.bottom) continue;
+      // Cut off by the edge of a sheet that scrolls.
+      const sheet = el.closest('.sheet-body')?.getBoundingClientRect();
+      if (sheet && (r.top < sheet.top || r.bottom > sheet.bottom)) continue;
       let alpha = 1;
       for (let p = el; p; p = p.parentElement) alpha *= Number(getComputedStyle(p).opacity);
       if (alpha === 0) continue;
@@ -128,6 +132,28 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await check('today');
   for (const path of ['progress', 'history', 'exercises', 'exercise/curl']) { await open(path); await check(`${path}, nothing logged`); }
   for (const path of ['stretch', 'stretch/hips', 'stretch/butterfly']) { await open(path); await check(path); }
+  await open('boxing');
+  await check('boxing');
+  await button('1, the jab').click();
+  await check('how to jab');
+  await page.keyboard.press('Escape');
+  await setPain('pain-boxing', 1);
+  await button('Start, then gloves on').click();
+  await check('before the first round');
+  await button('Got it, start').click();
+  await check('gloves on');
+  const tap = async () => { await page.waitForTimeout(950); await page.mouse.click(viewport.width / 3, viewport.height * 0.7); };
+  await tap();
+  await check('boxing warm-up');
+  for (const [skip, name] of [['Skip the warm-up', 'boxing rest'], ['Skip the rest', 'boxing round']]) {
+    await tap();
+    await check(`paused before ${name}`);
+    await button(skip).click();
+    await check(name);
+  }
+  await tap();
+  await button('End here').click();
+  await open('stretch/butterfly');
   await button('Start stretching').click();
   await check('stretching');
   await button('Skip').click();
@@ -189,7 +215,7 @@ for (const [device, viewport, touch] of [['phone', { width: 390, height: 844 }, 
   await open('collection/looks');
   await button(/^Paper/).click();
   await button('Save').click();
-  for (const path of ['', 'stretch', 'stretch/hips', 'progress', 'exercise/flat-press', 'history', 'settings', 'collection', 'collection/looks']) { await open(path); await check(`${path || 'today'}, light`); }
+  for (const path of ['', 'boxing', 'pushups', 'stretch', 'stretch/hips', 'progress', 'exercise/flat-press', 'history', 'settings', 'collection', 'collection/looks']) { await open(path); await check(`${path || 'today'}, light`); }
   await open('');
   await setPain('pain-before', 1);
   await button('Start workout').click();

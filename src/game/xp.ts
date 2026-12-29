@@ -1,6 +1,6 @@
 import { EXERCISES, lookup, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf } from '../config/plan';
-import type { History, LoggedSet, Session } from '../data/types';
+import type { BoxingSession, History, LoggedSet, Session } from '../data/types';
 import { weekNumber } from '../logic/dates';
 import { findRung, ladderFor } from '../logic/ladder';
 import { exerciseState, type Entry } from '../logic/progression';
@@ -18,6 +18,9 @@ export const XP = {
   sessionsInFullWeek: 3,
   kgPerXp: 40,
   perBodyweightRep: 0.15,
+  perBoxingMinute: 5,
+  /** So one long session or a second one the same day is never worth chasing. */
+  mostBoxingPerDay: 60,
 } as const;
 
 export interface SessionXp {
@@ -153,5 +156,25 @@ function sessionLift(
   return Math.round(sum);
 }
 
+const sum = (all: Iterable<number>): number => [...all].reduce((a, b) => a + b, 0);
+
+/** A little for time spent punching, seated or standing. By workout, in the order they were done. */
+export function boxingXp(done: readonly BoxingSession[] = []): Map<string, number> {
+  const today = new Map<string, number>();
+  return new Map([...done].sort((a, b) => a.startedAt - b.startedAt).map((b) => {
+    const had = today.get(b.localDate) ?? 0;
+    const xp = Math.min(Math.round((b.workSeconds / 60) * XP.perBoxingMinute), XP.mostBoxingPerDay - had);
+    today.set(b.localDate, had + xp);
+    return [b.id, xp];
+  }));
+}
+
 export const totalXp = (history: History): number =>
-  xpBySession(history).reduce((sum, s) => sum + s.total, 0);
+  sum(xpBySession(history).map((s) => s.total)) + sum(boxingXp(history.boxing).values());
+
+/** Everything earned before a lifting session began. */
+export function xpBefore(history: History, session: Session, lifting: readonly SessionXp[]): number {
+  const at = lifting.findIndex((s) => s.sessionId === session.id);
+  const boxed = boxingXp(history.boxing);
+  return sum(lifting.slice(0, at).map((s) => s.total)) + sum((history.boxing ?? []).filter((b) => b.startedAt < session.startedAt).map((b) => boxed.get(b.id)!));
+}

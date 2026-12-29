@@ -92,6 +92,32 @@ describe('sync', () => {
     await settled(phone, mac);
   });
 
+  it('shows boxing on the other device, saved round by round', async () => {
+    const account = new Account();
+    const [phone, mac] = [await device(account), await device(account)];
+    const bout = { id: 'b1', minutes: 10, level: 1 as const, seated: false, rounds: 4, workSeconds: 60, painBefore: 1, localDate: day(0), startedAt: 1 };
+    phone.store.saveBoxing({ ...bout, done: 1 });
+    phone.store.saveBoxing({ ...bout, done: 2, workSeconds: 120 });
+    await vi.waitFor(() => expect(mac.store.get().boxing.map((b) => b.done)).toEqual([2]));
+    mac.store.edit('Removed', [{ remove: 'boxing', id: 'b1' }]);
+    await vi.waitFor(() => expect(phone.store.get().boxing).toEqual([]));
+    mac.store.takeBack();
+    await vi.waitFor(() => expect(phone.store.get().boxing).toHaveLength(1));
+    await settled(phone, mac);
+  });
+
+  it('looks through the account again after the update that added boxing', async () => {
+    const old = await openDB('before-boxing', 3, { upgrade(db) { for (const s of ['sessions', 'sets', 'settings', 'adjustments', 'pushups', 'outbox', 'versions', 'meta']) db.createObjectStore(s); } });
+    await old.put('meta', 'me', 'account');
+    await old.put('meta', 99, 'cursor');
+    await old.put('sessions', { id: 'kept' }, 'kept');
+    old.close();
+    const local = new LocalStorage('before-boxing');
+    expect(await local.cursor()).toBe(0);
+    expect(await local.account()).toBe('me');
+    expect((await local.load()).sessions).toHaveLength(1);
+  });
+
   it('keeps a whole offline workout, through a force close, and sends it later', async () => {
     const account = new Account();
     const [phone, mac] = [await device(account), await device(account)];

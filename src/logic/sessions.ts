@@ -63,7 +63,16 @@ export function countsAsFinished(session: Session, index: SetIndex): boolean {
   return logged > 0 && logged * 2 >= planned;
 }
 
-export const indexOf = (history: History): SetIndex => new SetIndex(history.sets, catalogOf(history.plan));
+const indexes = new WeakMap<readonly LoggedSet[], { size: number; catalog: Catalog; index: SetIndex }>();
+/** Asked for once per exercise on every screen, so the last one for each list of sets is kept. */
+export function indexOf(history: History): SetIndex {
+  const catalog = catalogOf(history.plan);
+  const kept = indexes.get(history.sets);
+  if (kept?.size === history.sets.length && kept.catalog === catalog) return kept.index;
+  const index = new SetIndex(history.sets, catalog);
+  indexes.set(history.sets, { size: history.sets.length, catalog, index });
+  return index;
+}
 
 /** The one after the last finished workout, whatever the date. Starts with the first, then goes round. */
 export function nextWorkout(history: History): string {

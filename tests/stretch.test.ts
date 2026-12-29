@@ -55,7 +55,7 @@ describe('what has been stretched', () => {
   it('survives a backup, an older backup and an edit on another device', () => {
     const stretched = stretchMark('2024-01-01', 'hips');
     const settings = { ...DEFAULT_SETTINGS, stretched };
-    const data = { sessions: [], sets: [], adjustments: [], pushups: [], settings };
+    const data = { sessions: [], sets: [], adjustments: [], pushups: [], boxing: [], settings };
     expect(readBackup(toBackup(data)).data.settings.stretched).toEqual(stretched);
     const { stretched: _, ...old } = settings;
     expect(readBackup(toBackup({ ...data, settings: old as typeof settings })).data.settings.stretched).toEqual({});

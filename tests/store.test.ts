@@ -131,7 +131,7 @@ describe('order of a workout', () => {
   });
   const index = new SetIndex(log.sets);
   it('leaves out skips and puts swaps in their place', () => {
-    expect(workoutOrder(session)).toEqual(['flat-press', 'chest-row', 'lateral-raise', 'curl', 'ab-roller']);
+    expect(workoutOrder(session)).toEqual(['flat-press', 'chest-row', 'lateral-raise', 'curl', 'close-grip-press', 'ab-roller']);
   });
   it('moves forward first, then back to anything missed', () => {
     expect(nextExercise(session, 'lateral-raise', index)).toBe('curl');
@@ -142,7 +142,7 @@ describe('order of a workout', () => {
   it('counts sets', () => {
     const plain = new Log();
     const s = plain.add(0, 'A', fullWorkout('A', ['curl']));
-    expect(setCounts(s, new SetIndex(plain.sets))).toEqual({ logged: 13, planned: 15 });
+    expect(setCounts(s, new SetIndex(plain.sets))).toEqual({ logged: 15, planned: 17 });
   });
 });
 
@@ -150,14 +150,14 @@ describe('wording', () => {
   const reason = (rows: number[][], kg = 13.5) =>
     reasonText(exerciseState(new Log().series('flat-press', kg, rows).history, 'flat-press', day(rows.length * 2)));
   it('explains each suggestion', () => {
-    expect(reason([[12, 12, 12]])).toBe('12s once more, then 16 kg.');
+    expect(reason([[12, 12, 12]])).toBe('12 reps once more, then 16 kg.');
     expect(reason([[12, 12, 12], [12, 12, 12]])).toBe("Step up from 13.5 kg. It's 19% heavier, so expect fewer reps.");
-    expect(reason([[7, 7, 6]], 16)).toBe('A step lighter. Build to 14s before 16 kg returns.');
+    expect(reason([[7, 7, 6]], 16)).toBe('A step lighter. Build to 14 reps before 16 kg returns.');
     expect(reason([[8, 8, 8]])).toBe('');
   });
   it('describes the plan and the warm-up', () => {
     expect(planText(EXERCISES['flat-press'], { kg: 13.5, target: 9 })).toBe('13.5 kg, 3 × 9');
-    expect(planText(EXERCISES['side-leg-raise'], { kg: 0, target: 15 })).toBe('3 × 15 each side');
+    expect(planText(EXERCISES['side-leg-raise'], { kg: 0, target: 15 })).toBe('Bodyweight, 3 × 15 each side');
     expect(warmUpKg(13.5)).toBe(7);
   });
 });

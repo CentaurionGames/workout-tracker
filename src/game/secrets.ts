@@ -75,6 +75,7 @@ export const ALREADY_BEATEN = 'Already beaten. Come back when it suits you.';
 export const COSTUMES: Record<string, string> = {
   'flat-press': 'of the Level Ground', 'incline-press': 'of the Steep Road', 'one-arm-row': 'the Left and the Right', 'chest-row': 'of the Deep Pull',
   'shoulder-press': 'of the High Shelf', 'lateral-raise': 'of the Long Wings', curl: 'of the Turning Wheel', 'triceps-extension': 'from Behind the Curtain',
+  'triceps-kickback': 'of the Backward Wind', 'close-grip-press': 'of the Narrow Gate', 'rear-delt-fly': 'of the Great Fan', 'romanian-deadlift': 'of the Deep Bow',
 };
 
 const heavierThanStart = (ex: Exercise, kg: number) => ex.ladder === 'dial' && kg > ex.startKg;

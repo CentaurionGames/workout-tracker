@@ -12,7 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt', // Never reload by itself, as that could happen mid-workout.
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], cleanupOutdatedCaches: true },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'], cleanupOutdatedCaches: true },
       manifest: {
         id: base,
         name: 'Workout tracker',

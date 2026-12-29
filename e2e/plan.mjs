@@ -22,7 +22,7 @@ const setPain = async (id, score) => {
 
 // The arrow itself, not just the name.
 await page.goto(`${url}#/progress`);
-const arrow = page.locator('.list li').first().locator('svg');
+const arrow = page.locator('.list li').first().locator('svg').last();
 await arrow.scrollIntoViewIfNeeded();
 const at = await arrow.boundingBox();
 await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);

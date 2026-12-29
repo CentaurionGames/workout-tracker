@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { lookup, type Exercise, type ExerciseId } from '../config/exercises';
-import { catalogOf, exercisesFor, workoutName } from '../config/plan';
+import { lookup, RETIRED, type Exercise, type ExerciseId } from '../config/exercises';
+import { catalogOf, exercisesFor, inPlan, usesLegAttachment, withLegAttachment, withNewTriceps, workoutName } from '../config/plan';
 import { browserJournal, type Journal } from '../data/journal';
 import { DEFAULT_SETTINGS, join, keepMarks, LocalStorage, type Marks, type AppData, type AppStorage, type Change, type Settings } from '../data/storage';
-import { adjustmentId, setId, type Adjustment, type History, type LoggedSet, type PushupSet, type PushupStyle, type Session, type SkippedExercise } from '../data/types';
+import { adjustmentId, setId, type Adjustment, type BoxingSession, type History, type LoggedSet, type PushupSet, type PushupStyle, type Session, type SkippedExercise } from '../data/types';
 import { localDate } from '../logic/dates';
 import { painSwaps, skipRestForPain } from '../logic/pain';
 import { THIS_DEVICE } from './device';
@@ -20,12 +20,12 @@ export interface AppState extends AppData {
 
 export { localDate };
 
-const newId = (): string =>
+export const newId = (): string =>
   `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), '')}`;
 
 export class AppStore {
   private state: AppState = {
-    ready: false, error: null, undo: null, sessions: [], sets: [], adjustments: [], pushups: [], settings: DEFAULT_SETTINGS,
+    ready: false, error: null, undo: null, sessions: [], sets: [], adjustments: [], pushups: [], boxing: [], settings: DEFAULT_SETTINGS,
   };
   private listeners = new Set<() => void>();
   /** Sent to storage but not confirmed, oldest first. */
@@ -66,10 +66,25 @@ export class AppStore {
       }
       const data = await this.storage.load();
       if (revision !== this.revision) this.catchUp();
-      else this.set({ ...data, ready: true, error: null });
+      else {
+        this.set({ ...data, ready: true, error: null });
+        this.bringUpToDate();
+      }
     } catch {
       this.set({ error: "Your saved workouts couldn't be opened. Close the app fully and open it again." });
     }
+  }
+
+  /** Moves saved choices over to how they work now. Another device doing the same ends up with the same thing. */
+  private bringUpToDate(): void {
+    const { settings } = this.state;
+    let { plan } = settings;
+    // The kickbacks-only plan can be put together by hand later, so that one is only replaced once.
+    if (!settings.seen['plan:triceps'] || inPlan(plan, RETIRED)) plan = withNewTriceps(plan);
+    // Leg extension used to be swapped in as each workout began. Now it is in the plan like any other.
+    if (settings.useLegExtension && !usesLegAttachment(plan)) plan = withLegAttachment(plan, false);
+    if (plan === settings.plan && !settings.useLegExtension) return;
+    this.saveSettings({ plan, useLegExtension: false, seen: join(settings.seen, { 'plan:triceps': localDate() }) });
   }
 
   /** Updates the screen at once, then saves. */
@@ -77,26 +92,28 @@ export class AppStore {
     // Undoing or editing a setting must not take back something earned in the meantime. A restored backup starts afresh.
     const fresh = wanted.some((c) => 'clear' in c);
     const changes = wanted.map((c): Change => (!fresh && 'put' in c && c.put === 'settings' ? { ...c, value: keepMarks(this.state.settings, c.value) } : c));
-    let { sessions, sets, settings, adjustments, pushups } = this.state;
+    let { sessions, sets, settings, adjustments, pushups, boxing } = this.state;
     for (const c of changes) {
       if ('clear' in c) {
-        [sessions, sets, adjustments, pushups, settings] = [[], [], [], [], DEFAULT_SETTINGS];
+        [sessions, sets, adjustments, pushups, boxing, settings] = [[], [], [], [], [], DEFAULT_SETTINGS];
       } else if ('remove' in c) {
         if (c.remove === 'adjustment') adjustments = adjustments.filter((a) => adjustmentId(a) !== c.id);
         else if (c.remove === 'pushup') pushups = pushups.filter((p) => p.id !== c.id);
+        else if (c.remove === 'boxing') boxing = boxing.filter((b) => b.id !== c.id);
         else if (c.remove === 'session') sessions = sessions.filter((s) => s.id !== c.id);
         else sets = sets.filter((s) => setId(s) !== c.id);
       } else if (c.put === 'session') sessions = [...sessions.filter((s) => s.id !== c.value.id), c.value];
       else if (c.put === 'set') sets = [...sets.filter((s) => setId(s) !== setId(c.value)), c.value];
       else if (c.put === 'adjustment') adjustments = [...adjustments.filter((a) => adjustmentId(a) !== adjustmentId(c.value)), c.value];
       else if (c.put === 'pushup') pushups = [...pushups.filter((p) => p.id !== c.value.id), c.value];
+      else if (c.put === 'boxing') boxing = [...boxing.filter((b) => b.id !== c.value.id), c.value];
       else settings = c.value;
     }
     const entry = { changes, saved: false };
     this.pending.push(entry);
     this.revision++;
     this.writeJournal();
-    this.set({ sessions, sets, settings, adjustments, pushups, undo: null });
+    this.set({ sessions, sets, settings, adjustments, pushups, boxing, undo: null });
     void this.send(changes, [entry]);
   }
 
@@ -148,8 +165,8 @@ export class AppStore {
   startWorkout(painBefore: number, skipped: SkippedExercise[], instead: ReadonlyMap<ExerciseId, ExerciseId> = new Map()): Session {
     const history = historyOf(this.state);
     const workout = nextWorkout(history);
-    const { plan, useLegExtension } = this.state.settings;
-    const exercises = exercisesFor(workout, useLegExtension, plan).map((id) => instead.get(id) ?? id);
+    const { plan } = this.state.settings;
+    const exercises = exercisesFor(workout, plan).map((id) => instead.get(id) ?? id);
     // Swaps can be chosen later, so their numbers are kept as well.
     const used = [...exercises, ...painSwaps(exercises).values()];
     const specs = Object.fromEntries([...new Set(used)].map((id) => {
@@ -248,6 +265,11 @@ export class AppStore {
     return value;
   }
 
+  /** Saved after each round under the same id, so stopping early keeps what was done. */
+  saveBoxing(session: Omit<BoxingSession, 'updatedAt'>): void {
+    this.apply([{ put: 'boxing', value: { ...session, updatedAt: Date.now() } }]);
+  }
+
   private catalog() { return catalogOf(this.state.settings.plan); }
 
   /** Notes that something has been earned or looked at. Does nothing if it already was. */
@@ -283,6 +305,11 @@ function inverse(now: AppData, changes: readonly Change[]): Change[] {
       const value = now.pushups.find((p) => p.id === id);
       return [value ? { put: 'pushup', value } : { remove: 'pushup', id }];
     }
+    if (kind === 'boxing') {
+      const id = 'remove' in c ? c.id : (c.value as BoxingSession).id;
+      const value = now.boxing.find((b) => b.id === id);
+      return [value ? { put: 'boxing', value } : { remove: 'boxing', id }];
+    }
     if (kind === 'set') {
       const id = 'remove' in c ? c.id : setId(c.value as LoggedSet);
       const value = now.sets.find((s) => setId(s) === id);
@@ -301,11 +328,12 @@ export const everything = (data: AppData): Change[] => [
   ...data.sets.map((value) => ({ put: 'set' as const, value })),
   ...data.adjustments.map((value) => ({ put: 'adjustment' as const, value })),
   ...data.pushups.map((value) => ({ put: 'pushup' as const, value })),
+  ...data.boxing.map((value) => ({ put: 'boxing' as const, value })),
   { put: 'settings', value: data.settings },
 ];
 
 export const historyOf = (s: AppData): History =>
-  ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg, plan: s.settings.plan });
+  ({ sessions: s.sessions, sets: s.sets, adjustments: s.adjustments, plateKg: s.settings.plateKg, plan: s.settings.plan, boxing: s.boxing });
 
 export const local = new LocalStorage();
 export const store = new AppStore(local, browserJournal);

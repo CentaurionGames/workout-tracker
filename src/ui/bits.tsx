@@ -1,3 +1,4 @@
+import { Mover } from './Mover';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Exercise, ExerciseId } from '../config/exercises';
 import { reducedMotion } from '../app/hooks';
@@ -8,6 +9,7 @@ const PATHS = {
   chart: 'M5 20v-7M12 20V5M19 20v-10', dumbbell: 'M3 12h18M6 7v10M18 7v10',
   list: 'M4 7h16M4 12h16M4 17h10', pushup: 'M4 19h16M7 15l5-5 5 5M12 10v-5', stretch: 'M12 4.6v.1M12 9v6M5 6l7 3.5L19 6M12 15l-6 5M12 15l6 5',
   sound: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', silent: 'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',
+  glove: 'M8 20v-3.6C5.6 15 4 12.800 4 10a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2.500a5 5 0 0 1-2 4V20zM8 16.500h9M19 10.500c0-2.200-1.400-3.500-3-3.500s-3 1.200-3 3H9.500',
   up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', next: 'M9 5l7 7-7 7',
   settings: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5',
 } as const;
@@ -30,13 +32,14 @@ export function SwapSheet({ from, options, onPick, onClose }: {
       <ul className="list">
         {options.map((ex) => (
           <li key={ex.id}>
+            <i className="thumb"><Mover id={ex.id} /></i>
             <button className="list-main" onClick={() => onPick(ex.id)}>
               <strong>{ex.name}</strong><span className="quiet">{ex.sets} × {ex.lo}–{ex.hi}</span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="quiet small">For this workout only. To change it for good, use Edit workouts in Settings.</p>
+      <p className="quiet small">For this workout only. To change it for good, <a className="tall" href="#/plan">edit your workouts</a>.</p>
     </Sheet>
   );
 }

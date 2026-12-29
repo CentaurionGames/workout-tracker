@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import { go, useToday } from '../app/hooks';
+import { go, useToday, useWide } from '../app/hooks';
 import { historyOf, store, useApp, useExercise } from '../app/store';
 import type { Exercise, ExerciseId, Variant } from '../config/exercises';
 import { catalogOf, shortName, workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
+import { toCsv } from '../data/backup';
 import { xpBySession } from '../game/xp';
 import { longDate, monthName, VARIANT_CUE, weekdayName, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
 import { exercisesDone, indexOf, inOrder } from '../logic/sessions';
 import { Icon, Sheet } from './bits';
+import { saveFile } from './DataPanel';
 
 const PAGE = 40;
 
@@ -21,6 +23,8 @@ export function useSessionList() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [count, setCount] = useState(PAGE);
+  const wide = useWide();
+  const [filtering, setFiltering] = useState(false);
   const index = useMemo(() => indexOf(historyOf(app)), [app]);
   const xp = useMemo(() => new Map(xpBySession(historyOf(app)).map((x) => [x.sessionId, x.total])), [app]);
 
@@ -35,7 +39,7 @@ export function useSessionList() {
 
   const filters = (
     <>
-      <div className="filters">
+      {(wide || filtering || filtered) && <div className="filters">
         <label>Workout<select value={workout} onChange={(e) => setWorkout(e.target.value)}>
           <option value="">All</option>
           {[...names].map(([id, name]) => <option key={id} value={id}>{shortName(name)}</option>)}</select></label>
@@ -44,10 +48,11 @@ export function useSessionList() {
           {Object.values(catalogOf(plan)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
         <label>From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-      </div>
+      </div>}
       <div className="row small found">
         <span className="quiet" role="status">{found.length} {found.length === 1 ? 'session' : 'sessions'}</span>
         {filtered && <button className="text-link small" onClick={() => { setWorkout(''); setExercise(''); setFrom(''); setTo(''); }}>Clear filters</button>}
+        {!wide && !filtered && <button className="chip" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>{filtering ? 'Hide filters' : 'Filter'}</button>}
       </div>
     </>
   );
@@ -56,15 +61,18 @@ export function useSessionList() {
 }
 
 export function History() {
-  const { plan } = useApp().settings;
+  const app = useApp();
+  const { plan } = app.settings;
+  const today = useToday();
   const exerciseOf = useExercise();
   const { past, shown, index, xp, exercise, filters, older } = useSessionList();
   return (
     <main className="page">
       <header className="row">
-        <h1>History</h1>
-        <a className="chip link" href="#/settings/data">Export</a>
+        <div className="row gap12"><a className="icon-btn" href="#/progress" aria-label="Back to Progress"><Icon name="back" /></a><h1>History</h1></div>
+        <button className="chip" disabled={past.length === 0} aria-label="Export spreadsheet" onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export</button>
       </header>
+      {app.boxing.length > 0 && <p className="quiet small">Your lifting sessions. Rounds on the bag are on the <a href="#/boxing">Boxing page</a>.</p>}
       {past.length === 0 ? <p className="quiet">Every workout you finish will be listed here.</p> : (
         <>
           {filters}

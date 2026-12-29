@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AppStore, historyOf } from '../src/app/store';
 import { swapOptions } from '../src/config/exercises';
-import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan, usesThreeDayPlan, type Plan } from '../src/config/plan';
+import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan, usesLegAttachment, usesThreeDayPlan, withLegAttachment, withNewTriceps, withoutLegAttachment, type Plan } from '../src/config/plan';
 import { readBackup, toBackup, toCsv } from '../src/data/backup';
 import { DEFAULT_SETTINGS, LocalStorage } from '../src/data/storage';
 import { totalXp, xpBySession } from '../src/game/xp';
@@ -64,11 +64,11 @@ describe('editing the plan', () => {
     expect(isUsable(removeWorkout(one, 'B'))).toBe(false);
   });
   it('moves, removes and deletes exercises, and can go back', () => {
-    expect(exercisesFor('A', false, moveExercise(DEFAULT_PLAN, 'A', 'flat-press', -1))).toEqual(exercisesFor('A'));
-    expect(exercisesFor('A', false, moveExercise(DEFAULT_PLAN, 'A', 'flat-press', 1))[1]).toBe('flat-press');
+    expect(exercisesFor('A', moveExercise(DEFAULT_PLAN, 'A', 'flat-press', -1))).toEqual(exercisesFor('A'));
+    expect(exercisesFor('A', moveExercise(DEFAULT_PLAN, 'A', 'flat-press', 1))[1]).toBe('flat-press');
     const plan = addExercise(saveCustom(removeExercise(DEFAULT_PLAN, 'A', 'curl'), own), 'A', own.id);
-    expect(exercisesFor('A', false, plan)).toContain(own.id);
-    expect(exercisesFor('A', false, deleteCustom(plan, own.id))).not.toContain(own.id);
+    expect(exercisesFor('A', plan)).toContain(own.id);
+    expect(exercisesFor('A', deleteCustom(plan, own.id))).not.toContain(own.id);
     expect(originalPlan(plan)).toEqual({ ...DEFAULT_PLAN, custom: [own] });
   });
   it.each([
@@ -97,8 +97,8 @@ describe('an edited plan in use', () => {
     expect(s.exercises).toContain(own.id);
     expect(s.specs?.curl?.sets).toBe(4);
     store.finishSet(s, { exerciseId: own.id, n: 1, weightKg: 5, reps: 12, variant: 'standard', targetReps: 12, suggestedKg: 5 });
-    const { sessions, sets, adjustments, pushups, settings } = store.get();
-    const data = { sessions, sets, adjustments, pushups, settings };
+    const { sessions, sets, adjustments, pushups, boxing, settings } = store.get();
+    const data = { sessions, sets, adjustments, pushups, boxing, settings };
     const back = readBackup(toBackup(data)).data;
     // A backup drops any rest timer that was running, and which device it was on.
     expect(back.sessions).toEqual(sessions.map(({ device: _, ...x }) => ({ ...x, live: { ...x.live, restEndsAt: null, restSeconds: 0 } })));
@@ -117,7 +117,7 @@ describe('an edited plan in use', () => {
   });
   it('refuses a plan naming an unknown exercise', () => {
     const plan = addExercise(DEFAULT_PLAN, 'A', 'nope');
-    expect(() => readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: { ...DEFAULT_SETTINGS, plan } }))).toThrow();
+    expect(() => readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], boxing: [], settings: { ...DEFAULT_SETTINGS, plan } }))).toThrow();
   });
 });
 
@@ -135,7 +135,7 @@ describe('the three-day plan', () => {
   it('names only exercises that come with the app, and survives a backup', () => {
     const catalog = catalogOf(DEFAULT_PLAN);
     for (const w of three.workouts) for (const id of w.exercises) expect(catalog[id], id).toBeDefined();
-    const back = readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: { ...DEFAULT_SETTINGS, plan: three } })).data;
+    const back = readBackup(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], boxing: [], settings: { ...DEFAULT_SETTINGS, plan: three } })).data;
     expect(back.settings.plan).toEqual(three);
   });
   it('goes round A, B, C and keeps the past', () => {
@@ -154,12 +154,92 @@ describe('the three-day plan', () => {
     const heavy = three.workouts.filter((w) => w.exercises.some((id) => catalog[id]!.leg && catalog[id]!.footLoad));
     expect(heavy.map((w) => w.id)).toEqual(['C']);
     for (const w of three.workouts) expect(w.exercises).toContain('curl');
-    expect(three.workouts.filter((w) => w.exercises.includes('triceps-kickback')).map((w) => w.id)).toEqual(['A', 'C']);
-    expect(three.workouts.some((w) => w.exercises.includes('triceps-extension'))).toBe(false);
+    const days = (id: string) => three.workouts.filter((w) => w.exercises.includes(id)).map((w) => w.id);
+    expect([days('triceps-kickback'), days('close-grip-press'), days('triceps-extension')]).toEqual([['A'], ['C'], []]);
   });
   it('offers other triceps exercises, but none already in the workout', () => {
     expect(swapOptions('triceps-extension', ['curl', 'triceps-extension'])).toEqual(['triceps-kickback', 'close-grip-press', 'floor-press']);
-    expect(swapOptions('triceps-kickback', ['triceps-kickback', 'floor-press'])).toEqual(['close-grip-press', 'triceps-extension']);
+    expect(swapOptions('triceps-kickback', ['triceps-kickback', 'floor-press'])).toEqual(['close-grip-press']);
     expect(swapOptions('curl', ['curl'])).toEqual([]);
+  });
+});
+
+describe('a plan saved before', () => {
+  const saved = (...lists: string[]): Plan => ({
+    ...DEFAULT_PLAN, days: [2, 4, 6], tweaks: { curl: { sets: 4 } }, custom: [own],
+    workouts: lists.map((l, i) => ({ id: `w${i}`, name: `Mine ${i}`, exercises: l.split(' ') })),
+  });
+  const lists = (p: Plan) => p.workouts.map((w) => w.exercises);
+
+  it('gets the new three-day workouts from either older version, and keeps everything else', () => {
+    for (const [a, b, c] of [['triceps-extension', 'triceps-extension curl', 'triceps-extension'], ['triceps-kickback', 'curl', 'triceps-kickback']] as const) {
+      const old = saved(`flat-press one-arm-row glute-bridge lateral-raise curl ${a} ab-roller`, `incline-press chest-row glute-bridge shoulder-press rear-delt-fly ${b} dead-bug`,
+        `goblet-squat romanian-deadlift incline-press chest-row side-leg-raise lateral-raise curl ${c}`);
+      const now = withNewTriceps(old);
+      expect(lists(now)).toEqual(lists(threeDayPlan(DEFAULT_PLAN)));
+      expect(now).toMatchObject({ days: old.days, tweaks: old.tweaks, custom: old.custom });
+      expect(now.workouts.map((w) => w.name)).toEqual(['Mine 0', 'Mine 1', 'Mine 2']);
+      expect(withNewTriceps(now)).toBe(now);
+    }
+  });
+  it('takes turns in a plan of the owner\'s own, and never doubles up', () => {
+    expect(lists(withNewTriceps(saved('curl triceps-extension', 'triceps-extension', 'dead-bug', 'triceps-extension triceps-kickback'))))
+      .toEqual([['curl', 'triceps-kickback'], ['close-grip-press'], ['dead-bug'], ['close-grip-press', 'triceps-kickback']]);
+    expect(lists(withNewTriceps(saved('curl triceps-extension', 'dead-bug')))).toEqual([['curl', 'triceps-kickback', 'close-grip-press'], ['dead-bug']]);
+    const other = saved('curl', 'floor-press');
+    expect(withNewTriceps(other)).toBe(other);
+  });
+  it('is brought up to date on opening, once, without touching a workout under way', async () => {
+    const open = async () => {
+      const store = new AppStore(new LocalStorage('old-plan'), { read: () => [], write: () => {} });
+      await store.load();
+      return store;
+    };
+    const first = await open();
+    const old = saved('curl triceps-extension', 'side-leg-raise');
+    first.saveSettings({ plan: old, useLegExtension: true });
+    const session = first.startWorkout(0, []);
+    expect(session.exercises).toEqual(['curl', 'triceps-extension']);
+    await first.flush();
+    await new Promise((r) => setTimeout(r, 50));
+
+    const second = await open();
+    expect(lists(second.get().settings.plan)).toEqual([['curl', 'triceps-kickback', 'close-grip-press'], ['leg-extension']]);
+    expect(second.get().settings.useLegExtension).toBe(false);
+    expect(second.get().sessions[0]!.exercises).toEqual(session.exercises);
+    // Taking it out again by hand is left alone.
+    second.saveSettings({ plan: withoutLegAttachment(second.get().settings.plan) });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(usesLegAttachment((await open()).get().settings.plan)).toBe(false);
+  });
+  it('leaves a kickbacks-only plan put together later alone', async () => {
+    const store = new AppStore(new LocalStorage('kickbacks'), { read: () => [], write: () => {} });
+    await store.load();
+    const plan = saved('flat-press one-arm-row glute-bridge lateral-raise curl triceps-kickback ab-roller', 'incline-press chest-row glute-bridge shoulder-press rear-delt-fly curl dead-bug',
+      'goblet-squat romanian-deadlift incline-press chest-row side-leg-raise lateral-raise curl triceps-kickback');
+    store.saveSettings({ plan });
+    await new Promise((r) => setTimeout(r, 50));
+    await store.load();
+    expect(exercisesFor('w2', store.get().settings.plan)).toContain('close-grip-press');
+    store.saveSettings({ plan });
+    await new Promise((r) => setTimeout(r, 50));
+    await store.load();
+    expect(store.get().settings.plan).toEqual(plan);
+  });
+});
+
+describe('the leg attachment', () => {
+  const three = threeDayPlan(DEFAULT_PLAN);
+  it('takes the place of the side-lying leg raise, and gives it back', () => {
+    const on = withLegAttachment(three, true);
+    expect(exercisesFor('C', on)).toEqual(['goblet-squat', 'romanian-deadlift', 'incline-press', 'chest-row', 'leg-extension', 'leg-curl', 'lateral-raise', 'curl', 'close-grip-press']);
+    expect(exercisesFor('C', withLegAttachment(on, false))).not.toContain('leg-curl');
+    expect(withoutLegAttachment(on)).toEqual(three);
+    expect(withoutLegAttachment(three)).toBe(three);
+  });
+  it('joins the main leg day when there is no leg raise to replace', () => {
+    const plan = { ...three, workouts: [{ id: 'x', name: 'X', exercises: ['curl'] }, { id: 'y', name: 'Y', exercises: ['goblet-squat', 'glute-bridge', 'curl'] }] };
+    expect(exercisesFor('y', withLegAttachment(plan, true))).toEqual(['goblet-squat', 'glute-bridge', 'leg-extension', 'leg-curl', 'curl']);
+    expect(exercisesFor('x', withLegAttachment(plan, true))).toEqual(['curl']);
   });
 });

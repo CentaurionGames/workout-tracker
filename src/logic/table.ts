@@ -19,16 +19,16 @@ export function stateAfter(history: History, session: Session, id: ExerciseId, t
   }, id, session.localDate);
 }
 
-/** A few words on what to do next time, such as "11s again" or "16 kg, 8s". */
+/** A few words on what to do next time, such as "11 reps again" or "16 kg, 8 reps". */
 export function nextTimeText(state: ExerciseState): string {
   const { ex, suggestion: s } = state;
   if (ex.ladder === 'fixed') return `Hold at ${ex.hi}`;
   const last = state.entries.findLast((e) => e.outcome !== 'unfinished');
   const { kg, variant } = last ?? state;
-  if (s.kg !== kg) return `${weightText(ex, s.kg)}, ${s.target}s`;
-  if (s.variant !== variant) return `${s.variant === 'standard' ? 'Usual' : 'Harder'} version, ${s.target}s`;
-  if (s.reason === 'confirm') return `${s.target}s once more`;
-  return last?.suggestion.target === s.target ? `${s.target}s again` : `Go for ${s.target}s`;
+  if (s.kg !== kg) return `${weightText(ex, s.kg)}, ${s.target} reps`;
+  if (s.variant !== variant) return `${s.variant === 'standard' ? 'Usual' : 'Harder'} version, ${s.target} reps`;
+  if (s.reason === 'confirm') return `${s.target} reps once more`;
+  return last?.suggestion.target === s.target ? `${s.target} reps again` : `Go for ${s.target} reps`;
 }
 
 /** What was typed in a reps box: a number, null for empty, or undefined if it makes no sense. */

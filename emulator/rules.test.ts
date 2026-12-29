@@ -11,7 +11,7 @@ beforeAll(async () => {
 });
 afterAll(() => env.cleanup());
 
-const PATHS = ['users/owner/settings/main', 'users/owner/sessions/s', 'users/owner/sets/a', 'users/owner/adjustments/x', 'users/owner/pushups/p'];
+const PATHS = ['users/owner/settings/main', 'users/owner/sessions/s', 'users/owner/sets/a', 'users/owner/adjustments/x', 'users/owner/pushups/p', 'users/owner/boxing/b'];
 
 describe('security rules', () => {
   it('let the owner read, write and delete', async () => {

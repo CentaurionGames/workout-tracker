@@ -23,6 +23,7 @@ import { Dial } from './Dial';
 import { EndPanel } from './EndPanel';
 import { ARM_CIRCLES } from '../config/howto';
 import { HowToSheet, MoveSheet } from './HowTo';
+import { Drill, hasMove, Mover } from './Mover';
 import { PainHelp } from './PainHelp';
 import { Rival } from './Rival';
 
@@ -71,11 +72,14 @@ function ActiveWorkout({ session }: { session: Session }) {
     }
   }, [left, live.restEndsAt, app.settings.restSound]);
 
+  // Offered for the whole rest, and a few seconds after it.
+  const isResting = left > 0;
   useEffect(() => {
-    if (!undo) return;
+    if (!undo || isResting) return;
     const t = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(t);
-  }, [undo]);
+  }, [undo, isResting]);
+  useEffect(() => { window.scrollTo(0, 0); }, [live.warmedUp]);
 
   const state = useMemo(
     () => (id ? exerciseState(historyOf(app), id, today) : null), [app, id, today]);
@@ -196,16 +200,18 @@ function ActiveWorkout({ session }: { session: Session }) {
       <Keys active={!sheet} onReps={changeReps} onWeight={resting ? () => {} : turn} onEnter={resting ? ready : save} />
       {header}
       <div className="title" key={id}>
+        {hasMove(id) && <button className="title-move" aria-label={`Watch ${ex.name}`} onClick={() => setSheet('how')}><Mover id={id} playing close /></button>}
         <h1>{ex.name}</h1>
         <div className="row aim">
           <div className="quiet">
-            Aim for {suggestion.target} reps{ex.sides === 2 && ' each side'}.
-            {last && ` Last time ${last.sets.map((s) => s.reps).join(', ')}`}
+            {edited ? <strong className="get-ready">Correcting set {edited.n}</strong> : <>Aim for {suggestion.target} reps{ex.sides === 2 && ' each side'}.
+              {last && ` Last time ${last.sets.map((s) => s.reps).join(', ')}`}</>}
           </div>
-          {undo && <button className="chip" onClick={takeBack}>Undo set</button>}
+          {edited ? <button className="chip" onClick={() => { setChosen(null); setEditing(null); }}>Cancel</button>
+            : undo && <button className="chip" onClick={takeBack}>{undo.exerciseId === id ? 'Undo set' : 'Undo last set'}</button>}
         </div>
         <p className="reason">
-          {upNext ? <><strong className="get-ready">Get ready:</strong> {upNext}</>
+          {edited ? 'Change the weight or reps, then save.' : upNext ? <><strong className="get-ready">Get ready:</strong> {upNext}</>
             : <>{reasonText(state)}{numbers.variant !== 'standard' && ` ${VARIANT_CUE[numbers.variant]}`}</>}
           {declinable && !upNext && (
             <button className="text-link inline" onClick={() => choose(atSuggestion
@@ -217,7 +223,7 @@ function ActiveWorkout({ session }: { session: Session }) {
           )}
         </p>
       </div>
-      <Rival key={`rival-${id}`} state={state} />
+      <Rival key={`rival-${id}`} state={state} hits={logged.length} />
 
       <div className="dial-area">
         <Dial weights={weights} kg={numbers.kg} onChange={chooseKg} locked={fixed || resting} finish={finishOf(app.settings.dialFinish)}
@@ -316,10 +322,11 @@ function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; 
   const picked = new Set([firstFor('chest', 'shoulders'), firstFor('back'), firstFor('legs')].flatMap((x) => x ?? []));
   const easy = order.filter((x) => picked.has(x));
   return (
-    <div className="stack grow centre">
-      <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged. Tap one to see how.</p></div>
+    <div className="stack grow centre warm-up">
+      <div><h1>Warm up first</h1><p className="quiet sub">About 5 minutes. None of this is logged.</p></div>
       <ol className="list panel">
         <li>
+          <i className="thumb"><Drill name="arms" seated /></i>
           <button className="list-main" onClick={() => setOpen('arms')}>
             <strong>Arm circles</strong><span className="quiet">10 each way, sitting down</span>
           </button>
@@ -327,9 +334,10 @@ function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; 
         </li>
         {easy.map((x) => (
           <li key={x}>
+            <i className="thumb"><Mover id={x} /></i>
             <button className="list-main" onClick={() => setOpen(x)}>
-              <strong>{exercise(x).name}, one easy set</strong>
-              <span className="quiet">{warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg, about half weight</span>
+              <strong>{exercise(x).name}</strong>
+              <span className="quiet">One easy set at {warmUpKg(exerciseState(historyOf(app), x, today).suggestion.kg)} kg</span>
             </button>
             <Icon name="next" />
           </li>
@@ -337,7 +345,7 @@ function WarmUp({ order, today, onDone }: { order: ExerciseId[]; today: string; 
       </ol>
       <button className="btn big-btn primary" onClick={onDone}>I'm warm, start set 1</button>
       <button className="text-link" onClick={onDone}>Skip warm-up</button>
-      {open === 'arms' ? <MoveSheet title="Arm circles" how={ARM_CIRCLES} onClose={() => setOpen(null)} />
+      {open === 'arms' ? <MoveSheet title="Arm circles" picture={<Drill name="arms" seated playing />} how={ARM_CIRCLES} onClose={() => setOpen(null)} />
         : open && <HowToSheet id={open} onClose={() => setOpen(null)} />}
     </div>
   );

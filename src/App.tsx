@@ -6,6 +6,7 @@ import { fullTheme, journeyOf } from './app/rewards';
 import { store, useApp } from './app/store';
 import { catalogOf } from './config/plan';
 import { Icon } from './ui/bits';
+import { Boxing } from './ui/Boxing';
 import { Collection } from './ui/Collection';
 import { Exercises } from './ui/Exercises';
 import { Finish } from './ui/Finish';
@@ -23,7 +24,7 @@ import { Pushups } from './ui/Pushups';
 
 // For checking how things look while developing. The published app never has it.
 const Preview = import.meta.env.DEV ? lazy(() => import('./ui/Preview')) : null;
-const TABS = [['', 'Today', 'home'], ['stretch', 'Stretch', 'stretch'], ['progress', 'Progress', 'chart'], ['exercises', 'Exercises', 'dumbbell']] as const;
+const TABS = [['', 'Today', 'home'], ['boxing', 'Boxing', 'glove'], ['stretch', 'Stretch', 'stretch'], ['progress', 'Progress', 'chart'], ['exercises', 'Exercises', 'dumbbell']] as const;
 const UNDER_PROGRESS = ['history', 'exercise', 'session'];
 
 export function App() {
@@ -37,7 +38,7 @@ export function App() {
   // On a wide screen every session opens in the same table, so that counts as one page.
   const table = wide && (page === 'history' || page === 'session');
   useDirection(page, id);
-  usePageChange(table ? 'history' : `${page}/${id}`, page === 'settings' && id !== '', ready);
+  usePageChange(table ? 'history' : `${page}/${id}`, (page === 'settings' || page === 'boxing') && id !== '', ready);
 
   const banner = error && (
     <div className="banner" role="alert">{error}
@@ -63,6 +64,7 @@ export function App() {
         {table ? <HistoryTable id={id} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings section={id} />
           : page === 'collection' ? <Collection key={id} part={id} />
           : page === 'plan' ? <PlanEditor workoutId={id} />
+          : page === 'boxing' ? <Boxing section={id} />
           : page === 'pushups' ? <Pushups />
           : page === 'stretch' ? <StretchPage id={id} />
           : page === 'progress' ? <Progress /> : page === 'history' ? <History />
@@ -81,7 +83,7 @@ export function App() {
   );
 }
 
-const DEEPER: Record<string, number> = { '': 0, stretch: 0, progress: 0, exercises: 0, history: 1, exercise: 1, session: 2, plan: 2, workout: 3, finish: 4 };
+const DEEPER: Record<string, number> = { '': 0, boxing: 0, stretch: 0, progress: 0, exercises: 0, history: 1, exercise: 1, session: 2, plan: 2, workout: 3, finish: 4 };
 
 /** Tells the styles which way the new page comes from: in from the right when going deeper, from the left when going back. */
 function useDirection(page: string, id: string) {

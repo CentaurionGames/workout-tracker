@@ -1,0 +1,13 @@
+/* The jointed figure. The muscles at work are in the theme's colour. */
+.mover { display: block; width: 100%; overflow: visible; }
+.mover { --m-near: #D5DBE1; --m-torso: #B9C1C9; --m-far: #626D78; --m-gear: #2B3138; --m-dark: #3E4751; --m-metal: #8D98A3; --m-pad: #505B66; --m-mat: #252B31; }
+:root[data-light] .mover { --m-near: #5B6671; --m-torso: #6D7883; --m-far: #A9B3BE; --m-gear: #1E242A; --m-dark: #8995A1; --m-metal: #C6CED6; --m-pad: #7C8894; --m-mat: #D3DAE3; }
+.f-near, .f-head { fill: var(--m-near); } .f-torso { fill: var(--m-torso); } .f-far { fill: var(--m-far); }
+.f-work { fill: var(--blue); } .f-work-far { fill: color-mix(in srgb, var(--blue) 55%, var(--m-far)); }
+.f-gear { fill: var(--m-gear); stroke: var(--m-metal); stroke-width: 1; } .f-gear-dark { fill: var(--m-dark); } .f-metal { fill: var(--m-metal); } .f-pad { fill: var(--m-pad); } .f-mat { fill: var(--m-mat); }
+.f-bag { fill: #6E2B2A; } .f-bag-light { fill: #8E3B38; } .f-lead { fill: var(--lead); } .f-rear { fill: var(--rear); }
+/* Lead and rear gloves are told apart by colour everywhere, and by L and R in words. */
+:root { --lead: #FFC23D; --on-lead: #221600; --rear: #F0503C; --on-rear: #1C0400; }
+.f-cue { fill: none; stroke: var(--rest-line, #FF9A4D); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+/* Small pictures crop in on the figure, with the weights outlined more strongly. */
+.thumb .f-gear { stroke-width: 2; } .title-move { overflow: hidden; }

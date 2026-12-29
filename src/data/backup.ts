@@ -1,15 +1,16 @@
 import { lookup, MUSCLES, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak } from '../config/plan';
+import { DEFAULT_BOXING, GLOVE_TIMES, LENGTHS, type BoxingChoice } from '../logic/boxing';
 import { inOrder } from '../logic/sessions';
 import { finishOf } from '../config/finishes';
 import { DEFAULT_SETTINGS, type AppData, type Marks, type Settings } from './storage';
-import { PUSHUP_STYLES, SCHEMA_VERSION, type Adjustment, type LoggedSet, type PushupSet, type Session, type SkippedExercise } from './types';
+import { PUSHUP_STYLES, SCHEMA_VERSION, type Adjustment, type BoxingSession, type LoggedSet, type PushupSet, type Session, type SkippedExercise } from './types';
 
 const APP = 'workout-tracker';
 
 export const toBackup = (data: AppData, now = new Date()): string => JSON.stringify({
   app: APP, schemaVersion: SCHEMA_VERSION, exportedAt: now.toISOString(),
-  sessions: data.sessions, sets: data.sets, adjustments: data.adjustments, pushups: data.pushups, settings: data.settings,
+  sessions: data.sessions, sets: data.sets, adjustments: data.adjustments, pushups: data.pushups, boxing: data.boxing, settings: data.settings,
 }, null, 1);
 
 type Raw = Record<string, unknown>;
@@ -154,6 +155,27 @@ const pushup = (raw: Raw): PushupSet => ({
   localDate: date(raw.localDate), loggedAt: num(raw.loggedAt, 'a time'), updatedAt: num(raw.updatedAt, 'a time'),
 });
 
+const boxed = (raw: Raw): BoxingSession => {
+  const rounds = num(raw.rounds, 'a boxing workout', 1, 99);
+  return {
+    id: text(raw.id, 'a boxing workout'), minutes: num(raw.minutes, 'a boxing workout', 1, 120), level: num(raw.level, 'a boxing workout', 1, 3) as 1 | 2 | 3,
+    seated: raw.seated === true, rounds, done: num(raw.done, 'a boxing workout', 0, rounds), workSeconds: num(raw.workSeconds, 'a boxing workout', 0, 7200),
+    painBefore: raw.painBefore == null ? null : num(raw.painBefore, 'a pain score', 0, 10),
+    localDate: date(raw.localDate), startedAt: num(raw.startedAt, 'a start time'), updatedAt: num(raw.updatedAt, 'a time'),
+  };
+};
+/** Only how the next one is set up, so anything odd goes back to the usual instead of stopping the restore. */
+const boxingChoice = (v: unknown): BoxingChoice => {
+  const raw = isRaw(v) ? v : {};
+  const usual = DEFAULT_BOXING;
+  const one = <T>(x: unknown, options: readonly T[], or: T): T => (options.includes(x as T) ? x as T : or);
+  return {
+    minutes: one(raw.minutes, LENGTHS, usual.minutes as 10), level: one(raw.level, [1, 2, 3] as const, usual.level), seated: raw.seated === true,
+    stance: one(raw.stance, ['orthodox', 'southpaw'] as const, usual.stance), voice: raw.voice === true, bell: raw.bell !== false, clapper: raw.clapper !== false, beeps: raw.beeps !== false,
+    gloves: one(raw.gloves, GLOVE_TIMES, usual.gloves as 90),
+  };
+};
+
 const word = (v: unknown, usual: string): string => (typeof v === 'string' && /^[a-z-]{1,40}$/.test(v) ? v : usual);
 const marks = (v: unknown): Marks => {
   need(isRaw(v), 'your collection');
@@ -175,7 +197,7 @@ function settings(raw: unknown): Settings {
     dialSound: word(s.dialSound, 'off'), restScene: word(s.restScene, 'ring'), numberStyle: word(s.numberStyle, 'plain'),
     title: Array.isArray(s.title) ? s.title.filter((t) => typeof t === 'string').slice(0, 3).map((t) => t.slice(0, 60)) : [],
     notes: list(s.notes, 'a note').map((n) => ({ text: String(n.text ?? '').slice(0, 2000), date: date(n.date) })),
-    found: marks(s.found), seen: marks(s.seen), stretched: marks(s.stretched),
+    found: marks(s.found), seen: marks(s.seen), stretched: marks(s.stretched), boxing: boxingChoice(s.boxing),
     restSound: s.restSound === true, useLegExtension: s.useLegExtension === true,
     installHintHidden: s.installHintHidden === true, dialFinish: finishOf(s.dialFinish),
     legExtensionChecks: s.legExtensionChecks.map((c) => c === true),
@@ -214,8 +236,9 @@ export function readBackup(contents: string): BackupPreview {
   return {
     data: {
       sessions, sets, adjustments: list(raw.adjustments ?? [], 'choices').map((a) => adjustment(a, exercise)),
-      // Backups from before pushups have none.
-      pushups: list(raw.pushups ?? [], 'pushups').map(pushup), settings: checked,
+      // Backups from before pushups and boxing have none.
+      pushups: list(raw.pushups ?? [], 'pushups').map(pushup),
+      boxing: list(raw.boxing ?? [], 'boxing').map(boxed), settings: checked,
     },
     sessions: sessions.length, sets: sets.length,
     from: days[0]?.localDate ?? null, to: days.at(-1)?.localDate ?? null,

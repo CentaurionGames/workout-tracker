@@ -11,7 +11,7 @@ import { streakWeeks } from '../logic/streak';
 import { levelFor } from './levels';
 import { addPoints, growth, muscleLevel, noPoints, type Points } from './muscles';
 import { BADGES, bossAt, CRATES, FACTS, factId, RANKS, scoutAt, type Boss, type FactLadder } from './secrets';
-import { xpBySession } from './xp';
+import { boxingXp, xpBySession } from './xp';
 
 /* Everything earned, worked out from history like XP is. Only what has been shown is ever stored. */
 
@@ -98,7 +98,27 @@ export function journey(history: History): Journey {
   const ghosts = new Map<number, Ghost>();
   const first = sessions.find((s) => countsAsFinished(s, index));
 
+  const reach = (sessionId: string, date: LocalDate) => {
+    for (const r of RANKS) {
+      const id = `rank:${r.level}`;
+      if (r.level <= 1 || r.level > levelFor(xp).level || had.has(id)) continue;
+      had.add(id);
+      rewards.push({ id, kind: 'rank', sessionId, date });
+    }
+  };
+  // Boxing only adds XP, so it is slotted in between the lifting by time.
+  const boxed = boxingXp(history.boxing);
+  const bouts = [...(history.boxing ?? [])].sort((a, b) => a.startedAt - b.startedAt);
+  const boxUpTo = (time: number) => {
+    while (bouts.length > 0 && bouts[0]!.startedAt < time) {
+      const b = bouts.shift()!;
+      xp += boxed.get(b.id)!;
+      reach(b.id, b.localDate);
+    }
+  };
+
   for (const session of sessions) {
+    boxUpTo(session.startedAt);
     const give = (id: string, kind: Kind, more: Partial<Reward> = {}) => {
       if (had.has(id)) return;
       had.add(id);
@@ -143,7 +163,7 @@ export function journey(history: History): Journey {
     totals.rest += rest.hours;
     for (const f of FACTS) if (totals[f.ladder] >= f.total) give(factId(f), 'fact');
     xp += gained?.total ?? 0;
-    for (const r of RANKS) if (r.level > 1 && r.level <= levelFor(xp).level) give(`rank:${r.level}`, 'rank');
+    reach(session.id, session.localDate);
     const lowest = Math.min(...MUSCLES.map((m) => muscleLevel(points[m]).level));
     for (const level of [10, 25]) if (lowest >= level) give(`muscles:${level}`, 'muscles');
 
@@ -195,6 +215,7 @@ export function journey(history: History): Journey {
       give(`ghost:${g.year}`, 'ghost', { exerciseId: g.exerciseId });
     }
   }
+  boxUpTo(Infinity);
   return { rewards, totals, points, xp, sessions: finished, began: first?.localDate, ghost: [...ghosts.values()].at(-1) ?? null };
 }
 

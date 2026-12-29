@@ -45,11 +45,11 @@ await button('Start workout').click();
 // Warm-up, then the dial.
 await has('Warm up first');
 await shot('03-warm-up');
-for (const [name, step] of [['Arm circles', 'Draw small circles forwards'], ['one easy set', 'Watch for']]) {
+for (const [name, step] of [['Arm circles', 'Draw small circles forwards'], ['One easy set', 'Watch for']]) {
   await button(name).first().click();
   await has(step);
   await pause(500);
-  await button('Close').click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await pause(500);
 }
 await button("I'm warm, start set 1").click();
@@ -82,7 +82,7 @@ await button('How to').click();
 await pause(600);
 await shot('06-how-to');
 assert.equal(youtube.length, 0, 'nothing loads from YouTube before Show video');
-await button('Close').click();
+await page.getByRole('button', { name: 'Close', exact: true }).click();
 await pause(600);
 
 // One tap logs a set. Then undo, the keyboard, correcting, and reopening.
@@ -127,11 +127,11 @@ await button('Skip Ab roller').click();
 await pause(500);
 await shot('09-list');
 await button('Bring back').click();
-await button('Close').click();
+await page.getByRole('button', { name: 'Close', exact: true }).click();
 await pause(500);
 
 // Everything else.
-for (let i = 0; i < 12; i++) {
+for (let i = 0; i < 14; i++) {
   if (await button("I'm ready").count()) await button("I'm ready").click();
   if (i === 3) { await pause(500); await shot('10-bodyweight'); }
   await button(/^Finish set/).click();

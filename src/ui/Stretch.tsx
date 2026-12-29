@@ -7,6 +7,7 @@ import type { Muscle } from '../config/exercises';
 import { shortDate } from '../logic/describe';
 import { finishedToday, indexOf, inOrder } from '../logic/sessions';
 import { afterWorkout, lastStretched, readySeconds, routineOf, stepsOf, stretchDays, stretchMark, stretchMinutes } from '../logic/stretch';
+import { Art } from './Art';
 import { Icon, Sheet } from './bits';
 import { Figure } from './Figure';
 
@@ -52,8 +53,9 @@ export function StretchPage({ id }: { id: string }) {
   const shown = open && ALL_STRETCHES.find((s) => s.id === open);
   return (
     <main className="page stretches">
-      <div>
-        <h1>Stretch</h1>
+      <div className="hero">
+        <Art name="h-stretch" eager />
+        <h1 className="big">Stretch</h1>
         <p className="quiet sub">{days === 0 ? 'A few minutes, whenever you feel like it.' : `You've stretched on ${days} ${days === 1 ? 'day' : 'days'} this week.`}</p>
       </div>
       <ul className="routines">

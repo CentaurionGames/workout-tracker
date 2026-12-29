@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { go } from '../app/hooks';
 import { store, useApp, useExercise } from '../app/store';
-import { MUSCLES, type Exercise, type ExerciseId, type LadderKind, type Muscle } from '../config/exercises';
+import { LEG_ATTACHMENT, MUSCLES, RETIRED, type Exercise, type ExerciseId, type LadderKind, type Muscle } from '../config/exercises';
 import { catalogOf, MIN_DAYS, threeDayPlan, usesThreeDayPlan, type Plan, type PlannedWorkout } from '../config/plan';
 import { DIAL_KG } from '../config/weights';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../logic/editPlan';
 import { minutesFor } from '../logic/describe';
 import { Icon, Sheet } from './bits';
+import { Mover } from './Mover';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const newId = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
@@ -102,7 +103,7 @@ function Overview() {
         <section className="panel stack">
           <div>
             <h2>Three-day plan</h2>
-            <p className="quiet">Upper Strength, Shoulders &amp; Core and Leg Day, in turn. Heavy leg work comes round once a week, and chest, back and arms are in every workout. Triceps come up twice a week, as kickbacks. On a sore day, leg work can be swapped for something seated.</p>
+            <p className="quiet">Upper Strength, Shoulders &amp; Core and Leg Day, in turn. Heavy leg work comes round once a week, and chest, back and arms are in every workout. Triceps come up twice a week: standing kickbacks one day, close-grip press another. On a sore day, leg work can be swapped for something seated.</p>
             <p className="quiet small">Replaces your workouts. Your training days, your own exercises and past sessions stay as they are.</p>
           </div>
           <button className="btn" onClick={() => save('Three-day plan set up', threeDayPlan(plan))}>Use the three-day plan</button>
@@ -140,6 +141,7 @@ function EditWorkout({ workout }: { workout: PlannedWorkout }) {
               const ex = exercise(id);
               return (
                 <li key={id}>
+                  <i className="thumb"><Mover id={id} /></i>
                   <button className="list-main" onClick={() => setSheet({ edit: ex })}>
                     <strong>{ex.name}</strong><span className="quiet">{ex.sets} × {repRange(ex)}{ex.sides === 2 && ' each side'}</span>
                   </button>
@@ -172,8 +174,8 @@ function AddSheet({ workout, onPick, onNew, onClose }: {
   workout: PlannedWorkout; onPick: (id: ExerciseId) => void; onNew: () => void; onClose: () => void;
 }) {
   const { plan } = useApp().settings;
-  // Leg extension has its own safety checks, so it can only be switched on in Settings.
-  const free = Object.values(catalogOf(plan)).filter((ex) => !workout.exercises.includes(ex.id) && ex.id !== 'leg-extension');
+  // The leg attachment has its own safety checks, so it can only be switched on in Settings.
+  const free = Object.values(catalogOf(plan)).filter((ex) => ![...workout.exercises, ...LEG_ATTACHMENT, ...RETIRED].includes(ex.id));
   return (
     <Sheet title="Add an exercise" onClose={onClose}>
       <button className="btn" onClick={onNew}>Make your own</button>
@@ -195,7 +197,7 @@ function AddSheet({ workout, onPick, onNew, onClose }: {
           </section>
         );
       })}
-      <p className="quiet small">Leg extension has its own switch in Settings.</p>
+      <p className="quiet small">Leg extensions and leg curls have their own switch in Settings.</p>
     </Sheet>
   );
 }

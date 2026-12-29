@@ -13,13 +13,13 @@ const texts = (log: Log, today = 10) =>
 describe('next time in the history table', () => {
   it('says what came after each session, not what comes next now', () => {
     expect(texts(new Log().series('flat-press', 13.5, rows)))
-      .toEqual(['Go for 9s', '9s again', 'Go for 10s', '12s once more', '16 kg, 8s']);
+      .toEqual(['Go for 9 reps', '9 reps again', 'Go for 10 reps', '12 reps once more', '16 kg, 8 reps']);
   });
   it('gives the weight when the next session is lighter', () => {
-    expect(texts(new Log().series('flat-press', 13.5, [[7, 7, 6]]))).toEqual(['11.5 kg, 8s']);
+    expect(texts(new Log().series('flat-press', 13.5, [[7, 7, 6]]))).toEqual(['11.5 kg, 8 reps']);
   });
   it('says when an exercise without weights gets harder', () => {
-    expect(texts(new Log().series('ab-roller', 0, [[10, 10], [10, 10]])).at(-1)).toBe('Harder version, 6s');
+    expect(texts(new Log().series('ab-roller', 0, [[10, 10], [10, 10]])).at(-1)).toBe('Harder version, 6 reps');
   });
   it('holds the ball twist', () => {
     expect(texts(new Log().series('med-ball-twist', 7, [[10, 10]]))).toEqual(['Hold at 10']);
@@ -27,10 +27,10 @@ describe('next time in the history table', () => {
   it('uses a choice made for next time only after the latest session', () => {
     const log = new Log().series('flat-press', 13.5, [[8, 8, 8], [9, 9, 9]]);
     log.adjustments.push({ exerciseId: 'flat-press', createdAt: Date.UTC(2024, 0, 5), localDate: day(4), kind: 'set', weightKg: 10.5, target: 8 });
-    expect(texts(log, 4)).toEqual(['Go for 9s', '10.5 kg, 8s']);
+    expect(texts(log, 4)).toEqual(['Go for 9 reps', '10.5 kg, 8 reps']);
   });
   it('allows for time off only after the latest session', () => {
-    expect(texts(new Log().series('flat-press', 13.5, [[8, 8, 8], [9, 9, 9]]), 20)).toEqual(['Go for 9s', '11.5 kg, 8s']);
+    expect(texts(new Log().series('flat-press', 13.5, [[8, 8, 8], [9, 9, 9]]), 20)).toEqual(['Go for 9 reps', '11.5 kg, 8 reps']);
   });
 });
 
@@ -49,7 +49,7 @@ describe('dial finish', () => {
     const storage = new LocalStorage('before-finishes');
     await storage.save([{ put: 'settings', value: { ...old, restSound: true } as typeof DEFAULT_SETTINGS }]);
     expect((await storage.load()).settings).toEqual({ ...DEFAULT_SETTINGS, restSound: true });
-    const file = JSON.parse(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], settings: DEFAULT_SETTINGS }));
+    const file = JSON.parse(toBackup({ sessions: [], sets: [], adjustments: [], pushups: [], boxing: [], settings: DEFAULT_SETTINGS }));
     for (const f of ['dialFinish', 'theme', 'found', 'seen', 'notes', 'extras', 'title']) delete file.settings[f];
     expect(readBackup(JSON.stringify(file)).data.settings).toEqual(DEFAULT_SETTINGS);
   });

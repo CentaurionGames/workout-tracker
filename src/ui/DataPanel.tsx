@@ -5,7 +5,7 @@ import { everything, historyOf, store, useApp } from '../app/store';
 import { readBackup, toBackup, toCsv, type BackupPreview } from '../data/backup';
 import { levelFor } from '../game/levels';
 import { totalXp } from '../game/xp';
-import { shortDate } from '../logic/describe';
+import { plural, shortDate } from '../logic/describe';
 import { Sheet } from './bits';
 
 /** The iPhone share sheet can save to Files. Elsewhere it is an ordinary download. */
@@ -36,7 +36,8 @@ export function DataPanel() {
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = app.sessions.some((s) => s.status === 'active');
-  const empty = app.sessions.length === 0;
+  const logged = [plural(app.sessions.length, 'workout'), plural(app.boxing.length, 'boxing workout'), plural(app.pushups.length, 'pushup set')].filter((x) => !x.startsWith('0 '));
+  const empty = logged.length === 0;
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -55,7 +56,7 @@ export function DataPanel() {
         : phase === 'on' ? 'Saved on this device. An extra backup now and then is still a good idea.'
         : 'Saved on this device only, for now. Save a backup now and then, and keep it somewhere else.')}</p></div>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-backup-${today}.json`, toBackup(app), 'application/json')}>Save a backup</button>
-      <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
+      <button className="btn" disabled={app.sessions.length === 0} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
       <button className="btn" disabled={busy} onClick={() => input.current!.click()}>Restore a backup</button>
       {busy && <p className="quiet small">Finish your workout before restoring.</p>}
       <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Backup file"
@@ -70,7 +71,7 @@ export function DataPanel() {
             <li><span>Level</span><strong>{levelFor(totalXp(historyOf(preview.data))).level}</strong></li>
           </ul>
           <p>{empty ? 'Nothing is logged on this device yet, so nothing will be lost.'
-            : `This replaces the ${app.sessions.length} ${app.sessions.length === 1 ? 'session' : 'sessions'} on this device${phase === 'on' ? ', and on every device you sync with,' : ''} now. Save a backup of those first if you want to keep them.`}</p>
+            : `This replaces everything on this device now (${logged.join(', ')})${phase === 'on' ? ', and on every device you sync with' : ''}. Save a backup of those first if you want to keep them.`}</p>
           <button className="btn primary" onClick={() => { store.edit('Backup restored', everything(preview.data)); setPreview(null); }}>
             {empty ? 'Restore' : 'Replace and restore'}</button>
         </Sheet>

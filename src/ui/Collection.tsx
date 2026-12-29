@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ring } from '../app/sound';
+import { useWide } from '../app/hooks';
 import { useRewards } from '../app/rewards';
 import { store, useApp, useExercise } from '../app/store';
-import { BadgeArt, BossArt, CRATE_ART, SmallArt, Tower } from '../game/art';
+import { BadgeArt, BossArt, CRATE_ART, Medal, SmallArt, Tower } from '../game/art';
 import { levelFor } from '../game/levels';
 import { BADGES, BOSSES, COSTUMES, CRATES, FACTS, factId, GHOST, LAST_KNOWN_RANK, RANKS, SCOUTS, type FactLadder } from '../game/secrets';
 import { bossOf, factLine } from '../game/show';
 import { Icon } from './bits';
 import { Crate, NumberWall, Replay, Reunion, TitleMaker, tonnes } from './Crate';
-import { DialPicture } from './DialPicture';
 import { Looks } from './Looks';
 
 const LADDERS: [FactLadder, string][] = [['weight', 'Lifted'], ['height', 'Climbed, for fun'], ['reps', 'Reps'], ['rest', 'Time spent resting']];
@@ -36,6 +36,7 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
   const { settings } = useApp();
   const exercise = useExercise();
   const { journey, shown } = useRewards();
+  const wide = useWide();
   const [crate, setCrate] = useState<number | null>(null);
   const [open, setAll] = useState<ReadonlySet<FactLadder>>(new Set());
   const { level } = levelFor(journey.xp);
@@ -52,25 +53,25 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
   const nextCrate = CRATES.find((c) => !has.has(`crate:${c.n}`));
   const trophies: { id: string; art: ReactNode; name: string }[] = [
     { id: 'dumbbell', art: <SmallArt id="dumbbell" size={56} className={opened.has('crate:20') ? 'gold' : ''} />, name: opened.has('crate:20') ? 'A tiny gold dumbbell' : 'A tiny dumbbell' },
-    ...faces.map((b) => ({ id: b.id, art: <SmallArt id={`trophy-${b.id}`} size={56} />, name: b.trophy })),
+    ...faces.map((b) => ({ id: b.id, art: <SmallArt id={`trophy-${b.id}`} size={84} />, name: b.trophy })),
     ...CRATES.filter((c) => c.art && opened.has(`crate:${c.n}`)).map((c) => ({ id: c.art!, art: <SmallArt id={c.art!} size={56} />, name: c.name })),
-    ...(ghostWins.length > 0 ? [{ id: 'you', art: <SmallArt id="trophy-you" size={56} />, name: 'An old photograph' }] : []),
+    ...(ghostWins.length > 0 ? [{ id: 'you', art: <SmallArt id="trophy-you" size={84} />, name: 'An old photograph' }] : []),
     ...(opened.has('crate:11') ? [{ id: 'tower', art: <Tower size={84} lighthouse={opened.has('crate:18')} door={opened.has('crate:20')} />, name: 'The Hundred' }] : []),
   ];
   const tap = (id: string, i: number) => { if (id === 'gorrik' || opened.has('crate:16')) ring(i); };
   return (
     <main className="page collection">
       <header className="row gap12">
-        <div><h1>Collection</h1>
+        <div><div className="row gap12 start">{!wide && <a className="icon-btn" href="#/" aria-label="Back to Today"><Icon name="back" /></a>}<h1>Collection</h1></div>
           <p className="quiet sub">{has.size} found. Level {level}, {rank.name}{stars(level)}</p>
           {settings.title.length === 2 && <p className="title-now">{settings.title.join(' ')}</p>}
         </div>
-        <DialPicture small finish={rank.id} />
+        <Medal rank={rank.id} size={104} />
       </header>
 
       {shown.waiting.length > 0 ? (
         <section className="panel recap-rank">
-          <SmallArt id="closed" size={72} /><div className="grow stack gap10"><div><h2>{shown.waiting.length === 1 ? 'A crate is waiting' : `${shown.waiting.length} crates are waiting`}</h2></div>
+          <SmallArt id="closed" size={112} /><div className="grow stack gap10"><div><h2>{shown.waiting.length === 1 ? 'A crate is waiting' : `${shown.waiting.length} crates are waiting`}</h2></div>
             <button className="btn primary" onClick={() => setCrate(shown.waiting[0]!.n)}>Open {shown.waiting.length === 1 ? 'it' : 'one'}</button></div>
         </section>
       ) : nextCrate && <p className="quiet">Next crate in {nextCrate.sessions - journey.sessions} {nextCrate.sessions - journey.sessions === 1 ? 'session' : 'sessions'}.</p>}
@@ -98,10 +99,10 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
         <ol className="list panel">
           {RANKS.filter((r) => r.level <= LAST_KNOWN_RANK || shown.ranks.includes(r)).map((r) => {
             const got = shown.ranks.includes(r);
-            return <li key={r.id} className={got ? '' : 'dim'}><DialPicture small finish={got ? r.id : 'blue'} />
+            return <li key={r.id} className={got ? '' : 'dim'}><Medal rank={r.id} size={64} hidden={!got} />
               <div className="list-main"><strong>{r.name}{dot(`rank:${r.level}`)}</strong><span className="quiet">{got ? r.card : `Level ${r.level}`}</span></div></li>;
           })}
-          {shown.ranks.length < RANKS.length && <li className="dim"><DialPicture small finish="blue" /><div className="list-main"><strong>???</strong><span className="quiet">{shown.ranks.some((r) => r.level >= LAST_KNOWN_RANK) ? `There is something after ${rank.name}` : 'There is something after Titan'}</span></div></li>}
+          {shown.ranks.length < RANKS.length && <li className="dim"><span className="unknown" aria-hidden="true">?</span><div className="list-main"><strong>???</strong><span className="quiet">{shown.ranks.some((r) => r.level >= LAST_KNOWN_RANK) ? `There is something after ${rank.name}` : 'There is something after Titan'}</span></div></li>}
         </ol>
       </section>
 
@@ -110,13 +111,13 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
         <ul className="gallery">
           {faces.map((b) => {
             const on = beaten.filter((id) => bossOf(id) === b).map((id) => id.split(':')[1]!);
-            return <li key={b.id}><BossArt id={b.id} size={110} />{beaten.some((id) => bossOf(id) === b && fresh.has(id)) && <i className="dot" role="img" aria-label="New" />}<strong>{b.name}</strong>
+            return <li key={b.id}><BossArt id={b.id} size={136} />{beaten.some((id) => bossOf(id) === b && fresh.has(id)) && <i className="dot" role="img" aria-label="New" />}<strong>{b.name}</strong>
               <span className="quiet small">{on.map((id) => `${exercise(id).name}${on.length > 1 && COSTUMES[id] ? ` (${COSTUMES[id]})` : ''}`).join(', ')}</span></li>;
           })}
-          {met.map((b) => <li key={b.id}><BossArt id={b.id} size={110} hidden /><strong>{b.name}</strong><span className="quiet small">Still standing</span></li>)}
-          {known.map((b) => <li key={b.id}><BossArt id={b.id} size={110} hidden /><strong>The {b.kg}</strong></li>)}
+          {met.map((b) => <li key={b.id}><BossArt id={b.id} size={136} hidden /><strong>{b.name}</strong><span className="quiet small">Still standing</span></li>)}
+          {known.map((b) => <li key={b.id}><BossArt id={b.id} size={136} hidden /><strong>The {b.kg}</strong></li>)}
           {others && <li><div className="nobody" aria-hidden="true">?</div><strong>???</strong></li>}
-          {(ghostWins.length > 0 || [...has].some((id) => id.startsWith('ghost-met:'))) && <li><BossArt id="you" size={110} /><strong>{GHOST.name}</strong><span className="quiet small">{ghostWins.length > 0 ? GHOST.won : GHOST.waiting}</span></li>}
+          {(ghostWins.length > 0 || [...has].some((id) => id.startsWith('ghost-met:'))) && <li><BossArt id="you" size={136} /><strong>{GHOST.name}</strong><span className="quiet small">{ghostWins.length > 0 ? GHOST.won : GHOST.waiting}</span></li>}
         </ul>
         {scouts.length > 0 && <ul className="facts">{scouts.sort((a, b) => a - b).map((kg) => <li key={kg}><SmallArt id={`scout-${kg}`} /><span>{SCOUTS[kg]!.name}: “{SCOUTS[kg]!.line}”</span></li>)}</ul>}
       </section>

@@ -14,7 +14,7 @@ export function journeyOf(app: AppState): Journey {
   const active = new Set(app.sessions.filter((s) => s.status === 'active').map((s) => s.id));
   const of = [
     app.sessions.filter((s) => !active.has(s.id)), active.size ? app.sets.filter((s) => !active.has(s.sessionId)) : app.sets,
-    app.adjustments, [app.settings.plan], app.settings.plateKg,
+    app.adjustments, [app.settings.plan], app.settings.plateKg, app.boxing,
   ];
   if (!last || of.some((list, i) => list.length !== last!.of[i]!.length || list.some((x, j) => x !== last!.of[i]![j]))) last = { of, value: journey(historyOf(app)) };
   return last.value;

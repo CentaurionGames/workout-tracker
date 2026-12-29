@@ -118,11 +118,11 @@ function Recent({ session, state }: { session: Session; state: ExerciseState }) 
 function UpNext() {
   const app = useApp();
   const today = useToday();
-  const { plan, useLegExtension } = app.settings;
+  const { plan } = app.settings;
   const history = historyOf(app);
   const active = activeSession(app.sessions);
   const workout = active?.workout ?? nextWorkout(history);
-  const first = exercisesFor(workout, useLegExtension, plan)[0];
+  const first = exercisesFor(workout, plan)[0];
   const state = first && exerciseState(history, first, today);
   return (
     <section className="up-next">

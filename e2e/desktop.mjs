@@ -44,8 +44,8 @@ await page.goto(url);
 await has('Workout A');
 await shot('40-today-new');
 const menu = page.getByRole('navigation', { name: 'Main' });
-assert.deepEqual(await menu.getByRole('link').allInnerTexts(), ['Today', 'Progress', 'History', 'Exercises', 'Stretch', 'Pushups', 'Settings']);
-for (const name of ['Progress', 'History', 'Exercises', 'Settings']) {
+assert.deepEqual(await menu.getByRole('link').allInnerTexts(), ['Today', 'Boxing', 'Stretch', 'Progress', 'Exercises', 'History', 'Pushups', 'Settings']);
+for (const name of ['Progress', 'History', 'Exercises', 'Boxing', 'Settings']) {
   await menu.getByRole('link', { name }).click();
   await page.getByRole('heading', { name, level: 1 }).waitFor();
   assert.equal(await menu.locator('[aria-current]').innerText(), name);

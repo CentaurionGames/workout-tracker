@@ -32,7 +32,7 @@ export const signIn = (email: string, password: string) => signInWithEmailAndPas
 export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
 export const leave = () => signOut(auth);
 
-const COLLECTIONS = ['sessions', 'sets', 'adjustments', 'pushups'] as const;
+const COLLECTIONS = ['sessions', 'sets', 'adjustments', 'pushups', 'boxing'] as const;
 /**
  * The server's times are not strictly in the order that changes become visible, so each start looks
  * back a little. Seeing a record twice is harmless.

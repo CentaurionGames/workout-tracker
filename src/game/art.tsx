@@ -1,7 +1,9 @@
 /*
  * SPOILERS. Owner: please close this file. It holds drawings the app will show you in time.
  */
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { artUrl } from '../ui/Art';
+import { BOSSES, RANKS } from './secrets';
 
 /* Three flat tones in the theme colour, darkest first, plus k for near-black details. */
 const A = (d: string) => <path className="t1" d={d} />;
@@ -12,137 +14,54 @@ const K = (d: string) => <path className="tk" d={d} />;
 const L = (d: string, tone: string, width = 4) => <path className={`l${tone}`} d={d} strokeWidth={width} />;
 const dot = (x: number, y: number, r: number, tone: string) => <circle key={[x, y, r, tone].join()} className={`t${tone}`} cx={x} cy={y} r={r} />;
 
-const pip = (asleep: boolean) => <>
-    {A('M38 46L22 20L46 34ZM82 46L98 20L74 34Z')}
-    {A('M60 26c18 0 27 12 27 27 0 14-11 24-27 24S33 67 33 53c0-15 9-27 27-27z')}
-    {A('M44 74h32l6 34H38z')}{L('M78 88c16 2 22 10 20 20', '1', 5)}{A('M92 104l12-4-2 13z')}
-    {asleep ? L('M44 51c3 4 9 4 12 0M64 51c3 4 9 4 12 0', '3', 3) : <>{dot(50, 50, 6, '3')}{dot(70, 50, 6, '3')}{dot(51.5, 50, 2.6, 'k')}{dot(71.5, 50, 2.6, 'k')}
-    {L('M41 40l14 4M79 40l-14 4', 'k', 3.5)}</>}
-    {L('M50 62c6 6 14 6 21 0', '3', 3)}
-    {dot(50, 88, 22, '2')}<circle className="l3" cx="50" cy="88" r="17" strokeWidth="2.5" />
-    <text className="t3" x="50" y="97" fontSize="26" fontWeight="700" textAnchor="middle">6</text>
-    {L('M44 106v7M76 106v7', '1', 7)}
-  </>;
-const BOSS: Record<string, ReactNode> = {
-  pip: pip(false), 'pip-asleep': pip(true),
-  sevenknots: <>
-    {L('M60 40C40 52 80 62 60 74S42 94 60 112M60 40C80 52 40 62 60 74s18 20 0 38', '2', 9)}
-    {L('M60 48C40 50 28 62 32 80M60 48c20 2 34 8 30 26', '1', 8)}
-    {dot(32, 82, 7, '2')}{dot(90, 76, 7, '2')}
-    {dot(60, 57, 8, '1')}{dot(60, 75, 9, '1')}{dot(60, 94, 8, '1')}
-    {A('M60 8c13 0 20 9 20 20S72 48 60 48 40 39 40 28 47 8 60 8z')}
-    {L('M42 24c10-8 26-8 36 0M41 33c12 6 26 6 38 0', '2', 4)}
-    {dot(53, 28, 3, '3')}{dot(67, 28, 3, '3')}{L('M55 39h10', '3', 2.5)}
-    {L('M76 18c14-8 22 0 18 10s4 12 10 8', '3', 4)}
-    {L('M28 80h8M86 74h8M54 57h12M53 75h14M54 94h12', '3', 2)}
-  </>,
-  brasswick: <>
-    {A('M26 112V74c0-12 10-18 34-18s34 6 34 18v38z')}{B('M52 58h16v54H52z')}{[70, 84, 98].map((y) => dot(60, y, 3.2, '3'))}
-    {A('M36 22h48v8H36z')}{A('M42 6h36v18H42z')}{B('M42 17h36v5H42z')}
-    {B('M60 24c15 0 24 9 24 22s-9 20-24 20-24-7-24-20 9-22 24-22z')}
-    {K('M60 32a6.5 6.5 0 0 1 3.6 12L67 53H53l3.4-9A6.5 6.5 0 0 1 60 32z')}
-    {L('M58 57c-5-6-12-4-14 1s4 8 8 5 1-9-6-9-14 4-18 10c-3 4-9 3-9-2', '3', 3.5)}
-    {L('M62 57c5-6 12-4 14 1s-4 8-8 5-1-9 6-9 14 4 18 10c3 4 9 3 9-2', '3', 3.5)}
-    {dot(30, 92, 8, '2')}{dot(90, 92, 8, '2')}{dot(30, 92, 3, 'k')}{dot(90, 92, 3, 'k')}
-    {L('M30 82v-4M30 106v-4M20 92h-4M44 92h-4M90 82v-4M90 106v-4M80 92h-4M104 92h-4', '2', 4)}
-  </>,
-  bramblehide: <>
-    {A('M8 98c0-34 22-52 54-52 26 0 46 14 50 38 2 10-2 18-10 18H18c-6 0-10 0-10-4z')}
-    {B('M14 62c4-14 12-20 18-12 2-14 16-18 20-6 4-12 18-12 20 0 6-8 16-4 16 8-24-12-52-8-74 10z')}
-    {[[24, 50], [43, 38], [63, 36], [80, 45]].map(([x, y]) => <g key={x}>{dot(x! - 4, y!, 3.6, '3')}{dot(x! + 4, y!, 3.6, '3')}{dot(x!, y! - 4, 3.6, '3')}{dot(x!, y! + 4, 3.6, '3')}{dot(x!, y!, 2.2, 'k')}</g>)}
-    {B('M76 74c10-8 26-6 32 6 4 8 2 20-8 22-14 2-28-2-30-12-1-7 1-12 6-16z')}
-    {A('M78 74l-4-14 14 8zM98 70l6-12 4 16z')}
-    {C('M76 92c-4 2-6 8-4 12 4-1 7-5 8-9zM106 90c4 2 5 8 3 12-4-1-6-5-7-9z')}
-    {B('M84 88h14c3 0 5 2 5 5s-4 6-12 6-12-3-12-6 2-5 5-5z')}{dot(87, 93, 2, 'k')}{dot(95, 93, 2, 'k')}
-    {L('M80 81c2 2 5 2 7 0M95 81c2 2 5 2 7 0', 'k', 2.5)}
-    {A('M22 98h14v10H22zM54 98h14v10H54z')}
-    <text className="t3" x="104" y="50" fontSize="13" fontWeight="700">z</text><text className="t3" x="111" y="38" fontSize="10" fontWeight="700">z</text>
-  </>,
-  gorrik: <>
-    {A('M24 112V78c0-8 12-14 36-14s36 6 36 14v34z')}{B('M42 68h36v44H42z')}
-    {L('M28 80L12 96M92 80l16 16', '1', 11)}
-    {L('M12 94c-6 4-8 10-4 16M14 98c4 2 4 8 0 12M108 94c6 4 8 10 4 16M106 98c-4 2-4 8 0 12', '3', 4)}
-    {B('M14 20h66c0 10 10 12 26 12-2 12-12 16-26 18v6c4 2 8 4 8 10H34c0-6 4-8 8-10v-6C28 48 16 40 14 20z')}
-    {C('M14 20h66c0 4 2 7 5 9H17c-2-3-3-6-3-9z')}
-    {L('M44 37l10 3M76 37l-10 3', 'k', 4)}{dot(50, 44, 2.8, '3')}{dot(70, 44, 2.8, '3')}{L('M53 56h14', 'k', 3)}
-    {L('M50 78l20 22M70 78L50 100', '3', 4)}
-  </>,
-  basalta: <>
-    {A('M60 46c22 6 34 34 42 66H18c8-32 20-60 42-66z')}
-    {B('M60 46c10 6 16 34 18 66H42c2-32 8-60 18-66z')}{L('M36 84l8-10M30 102l10-14M84 84l-8-10M90 102L80 88', '3', 2.5)}
-    {A('M46 12l12-6 14 2 10 12-2 20-12 12H52L40 40l-2-16z')}
-    {B('M50 18l10-4 12 4 4 10-3 14-9 8h-8l-9-8-3-13z')}
-    {L('M50 29c2-3 6-3 8 0M65 29c2-3 6-3 8 0', 'k', 2.5)}<ellipse className="tk" cx="61" cy="41" rx="5" ry="6.5" />
-    {C('M36 10l6-8 8 6 10-8 10 8 8-5 6 9-10 2H46z')}
-    {L('M28 66C12 60 8 46 12 36M92 66c16-6 20-20 16-30', '1', 8)}{dot(12, 35, 5, '3')}{dot(108, 35, 5, '3')}
-    {dot(98, 14, 3, '3')}{L('M101 14V2l8 3', '3', 2.5)}{dot(16, 16, 3, '3')}{L('M19 16V5l7 3', '3', 2.5)}
-  </>,
-  ondrax: <>
-    {[[-6, 26, 30], [126, 26, 30]].map(([x, y, r]) => <g key={x}>{dot(x!, y! + 34, r!, '1')}{dot(x!, y! + 34, r! - 11, '2')}{dot(x!, y! + 34, 6, 'k')}</g>)}
-    {A('M0 120V88c14-20 106-20 120 0v32z')}
-    {dot(60, 84, 36, '2')}{dot(60, 84, 27, '1')}{dot(60, 84, 18, '2')}{dot(60, 84, 7, 'k')}
-    {B('M24 -4h72v36c0 12-12 20-36 20S24 44 24 32z')}{A('M24 8h72v5H24zM24 34h72v5H24z')}
-    {C('M34 18h20v9H34zM66 18h20v9H66z')}{dot(46, 22.5, 3, 'k')}{dot(74, 22.5, 3, 'k')}{L('M46 45h28', 'k', 3)}
-    {L('M8 106h22M90 106h22', '3', 3)}
-  </>,
-  drawbridge: <>
-    {A('M12 32h14v8h8v-8h14v8h24v-8h14v8h8v-8h14v80H12z')}{B('M36 18h10v6h8v-6h12v6h8v-6h10v40H36z')}
-    {L('M60 18V4', '1', 3)}{C('M60 4l16 5-16 6z')}
-    {dot(49, 40, 4.5, '3')}{dot(49, 40, 2, 'k')}<circle className="l3" cx="72" cy="40" r="8" strokeWidth="3" />{dot(72, 40, 2.5, 'k')}{L('M79 45c6 6 4 14 2 20', '3', 2)}
-    {K('M34 66h52v46H34z')}{C('M38 66h6v7h-6zM50 66h6v7h-6zM64 66h6v7h-6zM76 66h6v7h-6z')}
-    {B('M30 98h60l8 14H22z')}{L('M34 70L26 98M86 70l8 28', '3', 2.5)}{L('M46 98l-4 14M60 98v14M74 98l4 14', '1', 2.5)}
-    {dot(22, 58, 4, 'k')}{dot(98, 58, 4, 'k')}
-  </>,
-  pendulum: <>
-    <circle className="l1" cx="60" cy="60" r="54" strokeWidth="5" />{[0, 90, 180, 270].map((a) => <path key={a} className="l2" d="M60 10v8" strokeWidth="4" transform={`rotate(${a} 60 60)`} />)}
-    {L('M10 88L110 72', '3', 6)}{dot(60, 80, 6, '2')}
-    {[[36, 56, '2', '1'], [84, 49, '1', '2']].map(([x, y, body, wing]) => <g key={x} transform={`translate(${x} ${y})`}>
-      <path className={`t${body}`} d="M-17 -24l7 6h20l7-6c3 10 2 18 1 26 0 14-8 24-18 24s-18-10-18-24c-1-8-2-16 1-26z" />
-      <path className={`t${wing}`} d="M-17 0c6 4 8 12 4 20-4-4-6-12-4-20zM17 0c-6 4-8 12-4 20 4-4 6-12 4-20z" />
-      {dot(-7, -7, 6.5, '3')}{dot(7, -7, 6.5, '3')}{dot(-7, -7, 2.8, 'k')}{dot(7, -7, 2.8, 'k')}<path className="tk" d="M-3 0h6l-3 5z" />
-    </g>)}
-  </>,
-  tidewarden: <>
-    {A('M0 100c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0v20H0z')}
-    {L('M50 84L36 104h-8M70 84l14 20h8', '2', 8)}
-    {B('M44 34h32l8 54H36z')}{A('M42 48h36l1.8 12H40.2zM39 70h42l2 12H37z')}
-    {C('M47 16h26v18H47z')}{A('M43 32h34v5H43zM44 16L60 3l16 13z')}{dot(60, 25, 5, '2')}
-    <path className="t3" opacity=".35" d="M73 18l45-14v34L73 32zM47 18L2 4v34l45-6z" />
-    {dot(54, 54, 2.6, '3')}{dot(66, 54, 2.6, '3')}{L('M54 65c4 3 8 3 12 0', '3', 2.5)}
-    {L('M4 112c8-5 16-5 24 0s16 5 24 0 16-5 24 0 16 5 24 0 10-5 16-2', '2', 3)}
-  </>,
-  you: <>{B('M60 12c11 0 18 8 18 19s-7 20-18 20-18-9-18-20 7-19 18-19z')}{B('M20 112c0-32 10-52 40-52s40 20 40 52z')}{L('M34 112c0-14 1-22 4-28M86 112c0-14-1-22-4-28', '1', 3)}</>,
-};
+/* ---------- Bosses, rendered from design/art ---------- */
 
-/* What a returning boss wears: something behind, something in front, and how it stands. */
-const WEAR: Record<string, { back?: ReactNode; front?: ReactNode; stand?: string; mirror?: boolean }> = {
-  'flat-press': { back: <>{A('M0 108h120v12H0z')}</>, front: L('M2 110h116M14 116h22M84 116h22', '3', 3), stand: 'translate(60 112) scale(1.12 .9) translate(-60 -112)' },
-  'incline-press': { back: <>{A('M0 120L120 62v58z')}{L('M2 4C40 10 80 24 110 60', '3', 3.5)}{L('M98 56l12 5 0-14', '3', 3.5)}</>, front: <>{L('M30 92c16 8 44 2 58-10', '3', 3)}{dot(60, 93, 3.5, '3')}</>, stand: 'rotate(-12 60 80) scale(.86) translate(9 8)' },
-  'one-arm-row': { mirror: true, front: L('M60 2v116', '3', 2.5) },
-  'chest-row': { back: <>{L('M14 0v84M106 0v84', '1', 6)}</>, front: <>{L('M14 4v10M14 22v10M14 40v10M14 58v10M106 4v10M106 22v10M106 40v10M106 58v10', '3', 5)}{L('M96 88v24M84 100c2 10 8 14 12 14s10-4 12-14', '3', 5)}{dot(96, 84, 4, '3')}</>, stand: 'scale(.84) translate(11 8)' },
-  'shoulder-press': { back: <>{B('M0 0h120v9H0z')}{C('M10 -2h14v11H10zM30 2h8v7h-8zM88 -2h20v11H88z')}</>, stand: 'translate(60 120) scale(1.18 .92) translate(-60 -118)', front: L('M0 119L26 70M120 119L94 70', '3', 2) },
-  'lateral-raise': { back: <>{[-1, 1].map((s) => <g key={s} transform={`translate(60 56) scale(${s} 1)`}><path className="t2" d="M10 8C26 -22 44 -30 62 -30 58 -22 60 -16 58 -10 56 -4 52 -2 52 4 48 8 44 8 42 14 34 18 22 18 10 20z" /><path className="l3" strokeWidth="2.5" d="M20 6C32 -8 44 -16 56 -18M22 13C34 4 42 -2 52 -4" /></g>)}</>, stand: 'scale(.8) translate(15 22)' },
-  curl: { back: <path className="l2" strokeWidth="6" d="M60 60c0-6 9-6 9 2s-14 12-20 2 2-28 18-26 26 22 16 38-36 18-50 2-12-44 8-60 46-12 62 8 18 50 4 70" />, stand: 'translate(60 64) scale(.74) translate(-60 -60)' },
-  'triceps-extension': { front: <>{B('M0 0h120v16c-10 8-20 8-30 0-10 8-20 8-30 0-10 8-20 8-30 0-10 8-20 8-30 0z')}{B('M0 10h30c6 40 0 74-14 110H0zM120 10H98c-6 40 0 74 10 110h12z')}{L('M10 22c4 30 2 60-4 90M21 20c4 30 1 56-8 92M108 22c-3 30 0 60 6 90', '1', 3)}</>, stand: 'translate(6 8) scale(.96)' },
+const FACE: Record<string, string> = { ...Object.fromEntries(BOSSES.map((b, i) => [b.id, `b${String(i + 1).padStart(2, '0')}`])), you: 'b11', 'pip-asleep': 'b01z' };
+/** The colour of the light each one stands in. */
+const LIGHT: Record<string, string> = {
+  pip: '#C2352B', sevenknots: '#B98A3C', brasswick: '#1F7A57', bramblehide: '#5A8F3A', gorrik: '#B5622A', basalta: '#5B6FB8', ondrax: '#1F8FB0', drawbridge: '#B8935A',
+  pendulum: '#4A4FC0', tidewarden: '#1C8C93', you: '#6C7F95',
 };
+export const lightOf = (id: string): CSSProperties => ({ '--arena': LIGHT[id] ?? '#4A545F' }) as CSSProperties;
+/* What a returning boss wears: something behind, something in front, or both. */
+const WEAR: Record<string, string> = {
+  'flat-press': 'f', 'incline-press': 'bf', 'chest-row': 'bf', 'shoulder-press': 'b', 'lateral-raise': 'b', curl: 'b', 'triceps-kickback': 'b', 'close-grip-press': 'bf',
+  'rear-delt-fly': 'b', 'romanian-deadlift': 'b', 'leg-curl': 'b', 'leg-extension': 'f',
+};
+/** Where each face is, across and down, and how far to zoom in to fill a small circle with it. */
+const CLOSE: Record<string, [number, number, number]> = {
+  pip: [0.5, 0.42, 1.8], sevenknots: [0.46, 0.32, 2.1], brasswick: [0.5, 0.36, 2], bramblehide: [0.5, 0.65, 1.9], gorrik: [0.5, 0.32, 2.1], basalta: [0.5, 0.33, 2],
+  ondrax: [0.5, 0.16, 2.6], drawbridge: [0.5, 0.5, 1.7], pendulum: [0.48, 0.4, 1.7], tidewarden: [0.5, 0.46, 2], you: [0.5, 0.18, 2.2],
+};
+const layer = (name: string, className = '') => <img key={name + className} src={artUrl(name)} className={className} alt="" draggable={false} decoding="sync" />;
 
-export function BossArt({ id, exerciseId, rematch, size = 120, hidden }: { id: string; exerciseId?: string; rematch?: boolean; size?: number | string; hidden?: boolean }) {
-  const wear = (rematch && exerciseId && WEAR[exerciseId]) || {};
-  const body = <g transform={wear.stand}>{BOSS[id]}</g>;
-  const clip = `half-${id}-${exerciseId}`;
+/**
+ * `close` fills the space with its face. `dazed` shows it staggered, `falling` goes from one to the other as it is hit, and `alive` lets it breathe.
+ */
+export function BossArt({ id, exerciseId, rematch, size = 120, hidden, close, dazed, falling, alive }: {
+  id: string; exerciseId?: string | undefined; rematch?: boolean; size?: number | string; hidden?: boolean; close?: boolean; dazed?: boolean; falling?: boolean; alive?: boolean;
+}) {
+  const wear = (rematch && exerciseId && WEAR[exerciseId]) || '';
+  const face = FACE[id]!;
+  const swings = id in FACE && id !== 'you' && id !== 'pip-asleep';
+  const now = dazed && swings ? `${face}s` : face;
+  const [x, y, zoom] = CLOSE[id] ?? [0.5, 0.5, 1];
+  if (close) return <span className="boss-art close" style={{ width: size, height: size }} aria-hidden="true"><span style={{ transform: `translate(${(0.5 - x) * zoom * 100}%, ${(0.5 - y) * zoom * 100}%) scale(${zoom})` }}>{layer(now, 'face')}</span></span>;
   return (
-    <svg className={`art boss-art${hidden ? ' hidden-art' : ''}`} viewBox="0 0 120 120" width={size} height={size} aria-hidden="true">
-      {wear.back}
-      {wear.mirror ? <>
-        {/* Uses whichever half has the face on it. */}
-        <clipPath id={clip}><path d={id === 'bramblehide' ? 'M60 0h60v120H60z' : 'M0 0h60v120H0z'} /></clipPath>
-        <g clipPath={`url(#${clip})`}>{body}</g>
-        <g transform="translate(120 0) scale(-1 1)"><g clipPath={`url(#${clip})`} className="swap">{body}</g></g>
-      </> : body}
-      {wear.front}
-    </svg>
+    <span className={`boss-art${hidden ? ' in-shadow' : ''}${alive ? ' alive' : ''}${falling && swings ? ' falling' : ''}`} style={{ width: size, height: size }} aria-hidden="true">
+      {wear.includes('b') && layer(`w-${exerciseId}-b`, 'wear')}
+      {rematch && exerciseId === 'one-arm-row' ? <>{layer(now, 'half')}{layer(now, 'half other')}</> : layer(now, 'face')}
+      {falling && swings && layer(`${face}s`, 'face after')}
+      {wear.includes('f') && layer(`w-${exerciseId}-f`, 'wear')}
+    </span>
   );
 }
+
+/** The medal for a rank. One not reached yet is only a shape. */
+export const Medal = ({ rank, size = 48, hidden }: { rank: string; size?: number | string; hidden?: boolean }) => (
+  <img className={`medal${hidden ? ' in-shadow' : ''}`} src={artUrl(`r${String(RANKS.findIndex((r) => r.id === rank) + 1).padStart(2, '0')}`)} style={{ width: size, height: size }} alt="" draggable={false} decoding="async" />
+);
+const RENDERED: Record<string, string> = { closed: 'c1', open: 'c2', pip: 'b01', ...Object.fromEntries(Object.entries(FACE).filter(([id]) => id !== 'pip-asleep').map(([id, face]) => [`trophy-${id}`, face.replace('b', 't')])) };
 
 /* ---------- Small drawings, 48 across ---------- */
 
@@ -198,24 +117,13 @@ const SMALL: Record<string, ReactNode> = {
   clock: <>{dot(24, 24, 20, '2')}{dot(24, 24, 15, '1')}{L('M24 14v10l7 5', '3', 3)}</>,
   crown: <>{B('M5 14l10 8 9-14 9 14 10-8-4 24H9z')}{C('M9 35h30v5H9z')}{dot(24, 27, 3, '3')}</>,
 
-  'trophy-pip': <>{dot(24, 24, 18, '2')}<circle className="l3" cx="24" cy="24" r="13" strokeWidth="2" />{L('M8 32L40 14', '1', 3)}<text className="t3" x="24" y="31" fontSize="18" fontWeight="700" textAnchor="middle">6</text></>,
-  'trophy-sevenknots': <>{L('M8 40C4 20 22 8 30 16s-6 20-14 12 4-20 20-12c8 4 6 18-2 24', '2', 5)}{L('M8 40l-4 5M34 40l4 5', '3', 4)}</>,
-  'trophy-brasswick': <><circle className="l2" cx="24" cy="12" r="8" strokeWidth="5" />{B('M22 20h5v26h-5z')}{C('M27 34h8v4h-8zM27 41h6v4h-6z')}</>,
-  'trophy-bramblehide': <>{L('M6 30c10-8 26-8 36 0M7 36c10-9 24-9 34 0', '1', 4)}{L('M10 28l-3-8M18 25l-1-9M30 25l2-9M38 28l4-7', '2', 3)}{[[24, 15], [19, 19], [29, 19], [21, 24], [27, 24]].map(([x, y]) => dot(x!, y!, 4, '3'))}{dot(24, 20, 3, 'k')}</>,
-  'trophy-gorrik': <>{B('M8 8h26c5 0 8 4 8 8H34v4H8z')}{A('M19 20h7v26h-7z')}{C('M8 8h26c3 0 5 1 6 3H8z')}</>,
-  'trophy-basalta': <>{L('M24 24v22M24 38c5-1 9-4 10-8M24 42c-5-1-8-4-9-7', '1', 3.5)}{B('M24 3l11 6 1 11-12 9-12-9 1-11z')}{C('M24 8l6 4v6l-6 5-6-5v-6z')}{B('M24 12l3 2v3l-3 2-3-2v-3z')}</>,
-  'trophy-ondrax': <>{dot(24, 24, 21, 'k')}<circle className="l2" cx="24" cy="24" r="19" strokeWidth="3" /><circle className="l1" cx="24" cy="24" r="12" strokeWidth="2" />{dot(24, 24, 4, '3')}</>,
-  'trophy-drawbridge': <>{L('M9 44V18C9 2 39 2 39 18v26', '2', 5)}{L('M17 12v32M24 10v34M31 12v32M9 22h30M9 33h30', '3', 2.5)}</>,
-  'trophy-pendulum': <>{L('M6 42L42 6', '2', 5)}{C('M30 18c8-8 14-8 16-16-10 0-16 4-18 12zM20 28c-8 8-14 8-16 16 10 0 16-4 18-12z')}{dot(24, 24, 4, '1')}</>,
-  'trophy-tidewarden': <>{A('M16 14c-8 4-10 12-10 18 0 10 8 13 18 13s18-3 18-13c0-6-2-14-10-18z')}{B('M18 5h12v9H18z')}{A('M19 2h10v4H19z')}{C('M24 18c6 6 6 10 4 14h-8c-2-4-2-8 4-14z')}{L('M18 35h12', '3', 3)}</>,
-  'trophy-you': <>{A('M6 5h36v38H6z')}{C('M10 9h28v24H10z')}{B('M24 12c4 0 6 3 6 6s-2 6-6 6-6-3-6-6 2-6 6-6zM13 33c0-5 5-7 11-7s11 2 11 7z')}</>,
   dumbbell: <>{L('M14 24h20', '3', 5)}{B('M8 12h8v24H8zM32 12h8v24h-8z')}{A('M3 17h5v14H3zM40 17h5v14h-5z')}</>,
   shelf: <>{B('M3 34h42v5H3z')}{A('M8 39h5v7H8zM35 39h5v7h-5z')}{C('M11 22h8v12h-8z')}{dot(31, 27, 7, '2')}</>,
   sound: <>{B('M5 18h8l11-9v30l-11-9H5z')}{L('M30 17c4 4 4 10 0 14M36 11c8 7 8 19 0 26', '3', 3.5)}</>,
   swatch: <>{B('M6 6h24v24H6z')}{C('M18 18h24v24H18z')}{A('M18 18h12v12H18z')}</>,
   moon: <>{C('M30 4C14 6 6 18 10 30s18 16 28 8C20 38 16 18 30 4z')}{dot(36, 14, 2, '3')}{dot(41, 24, 1.5, '3')}</>,
   wall: <>{A('M4 4h40v40H4z')}{Array.from({ length: 25 }, (_, i) => dot(10 + (i % 5) * 7, 10 + Math.floor(i / 5) * 7, 2.2, String(2 + (i * 7) % 2)))}</>,
-  pip: <g transform="scale(.4)">{BOSS.pip}</g>, letter: <>{C('M4 11h40v27H4z')}{L('M5 13l19 15 19-15', '1', 3)}</>, number: <text className="t2" x="24" y="37" fontSize="36" fontWeight="800" textAnchor="middle">24</text>,
+  letter: <>{C('M4 11h40v27H4z')}{L('M5 13l19 15 19-15', '1', 3)}</>, number: <text className="t2" x="24" y="37" fontSize="36" fontWeight="800" textAnchor="middle">24</text>,
   replay: <>{L('M38 14a18 18 0 1 0 4 12', '2', 5)}{B('M30 14l14 3-2-14z')}{C('M19 16l14 8-14 8z')}</>,
   tower: <>{B('M14 8h20v38H14z')}{A('M12 5h24v5H12z')}{[14, 21, 28, 35].flatMap((y) => [17, 22.5, 28].map((x) => <path key={`${x}${y}`} className="t3" d={`M${x} ${y}h3v4h-3z`} />))}</>,
   reunion: <>{dot(14, 18, 7, '1')}{dot(34, 18, 7, '1')}{dot(24, 22, 8, '2')}{A('M2 42c0-10 4-15 12-15M46 42c0-10-4-15-12-15')}{B('M10 44c0-9 5-13 14-13s14 4 14 13z')}</>,
@@ -236,7 +144,7 @@ const SMALL: Record<string, ReactNode> = {
   cushion: <>{B('M6 10c12 4 24 4 36 0-3 10-3 18 0 28-12-4-24-4-36 0 3-10 3-18 0-28z')}{L('M14 18l20 12M34 18L14 30', '3', 2)}{dot(24, 24, 3, '1')}</>,
   cat: <>{B('M12 46c-4-14 0-22 6-26L16 6l7 5h4l7-5-1 14c4 4 8 12 4 26z')}{L('M37 44c10 0 8-12 4-14', '2', 4)}{dot(21, 17, 1.7, '3')}{dot(29, 17, 1.7, '3')}{C('M20 34c0-5 9-5 9 0v12h-9z')}{K('M23.5 20h3l-1.5 2z')}</>,
 
-  closed: <>{B('M4 18h40v26H4z')}{A('M2 8h44v11H2z')}{C('M20 8h8v36h-8z')}{K('M21 20h6v7h-6z')}</>, medal: <>{A('M12 2h9l5 14H16zM36 2h-9l-5 14h10z')}{dot(24, 30, 15, '2')}{dot(24, 30, 9, '3')}</>,
+  medal: <>{A('M12 2h9l5 14H16zM36 2h-9l-5 14h10z')}{dot(24, 30, 15, '2')}{dot(24, 30, 9, '3')}</>,
 
   snail: <>{B('M30 10c10 0 14 8 12 16s-12 10-18 6-4-14 2-15 8 6 4 8')}{C('M4 34c4-6 6-8 6-14h4c0 8 4 14 10 14h18v5H8c-3 0-5-2-4-5z')}{L('M10 20l-3-6M13 20l2-6', '3', 2)}{L('M36 12V2', '1', 2)}{C('M36 2l8 3-8 3z')}</>,
   moths: <>{L('M24 2v10', '1', 2)}{C('M17 12h14l3 12H14z')}{B('M10 30c-8-4-8 8-2 8-4 6 6 6 6 0 4 4 8-2 4-5 4-4-4-9-8-3zM38 30c8-4 8 8 2 8 4 6-6 6-6 0-4 4-8-2-4-5-4-4 4-9 8-3z')}</>,
@@ -260,6 +168,8 @@ const MARK: Record<string, string> = {
 };
 
 export function SmallArt({ id, size = 48, hidden, className = '' }: { id: string; size?: number; hidden?: boolean; className?: string }) {
+  const render = RENDERED[id];
+  if (render) return <img className={`small-art ${hidden ? 'in-shadow' : ''} ${className}`} src={artUrl(render)} width={size} height={size} alt="" draggable={false} decoding="async" />;
   const drawing = SMALL[id.startsWith('scout-') ? scoutArt(Number(id.slice(6))) : id];
   return <svg className={`art ${hidden ? 'hidden-art' : ''} ${className}`} viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">{drawing}</svg>;
 }
@@ -277,7 +187,7 @@ export function BadgeArt({ id, got, size = 56 }: { id: string; got: boolean; siz
 export function Tower({ lit = 100, lighthouse, door, size = 200 }: { lit?: number; lighthouse?: boolean; door?: boolean; size?: number }) {
   return (
     <svg className="art tower" viewBox="0 0 100 200" height={size} width={size / 2} aria-hidden="true">
-      {lighthouse ? <g transform="translate(26 -4) scale(.4)">{BOSS.tidewarden}</g> : <>{L('M50 22V4', '2', 2)}{C('M50 4l12 4-12 4z')}</>}
+      {lighthouse ? <image href={artUrl('b10')} x="24" y="-6" width="52" height="52" /> : <>{L('M50 22V4', '2', 2)}{C('M50 4l12 4-12 4z')}</>}
       {A('M12 34h76v160H12z')}{B('M8 28h84v8H8z')}{A('M2 192h96v6H2z')}
       {Array.from({ length: 100 }, (_, i) => {
         const [x, y] = [i % 10, 9 - Math.floor(i / 10)];

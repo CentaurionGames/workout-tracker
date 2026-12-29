@@ -95,6 +95,7 @@ export interface History {
   plan?: Plan;
   /** Leg extension plate loads the owner has, in kg. */
   plateKg?: readonly number[];
+  boxing?: readonly BoxingSession[];
 }
 
 export const adjustmentId = (a: Adjustment): string => `${a.exerciseId}_${a.createdAt}`;
@@ -114,5 +115,23 @@ export interface PushupSet {
   reps: number;
   localDate: LocalDate;
   loggedAt: number;
+  updatedAt: number;
+}
+
+/** One boxing workout on the bag. Apart from the lifting, like pushups. */
+export interface BoxingSession {
+  id: string;
+  /** The length that was picked. */
+  minutes: number;
+  level: 1 | 2 | 3;
+  seated: boolean;
+  /** Rounds planned, then rounds finished. */
+  rounds: number;
+  done: number;
+  /** Time spent punching. */
+  workSeconds: number;
+  painBefore: number | null;
+  localDate: LocalDate;
+  startedAt: number;
   updatedAt: number;
 }

@@ -212,7 +212,7 @@ export const HOW_TO: Record<BuiltInId, HowTo> = {
   },
   'triceps-kickback': {
     steps: [
-      'Hold a dumbbell in one hand. Rest your other hand lightly on the bench, just for balance.',
+      'Stand beside the bench with a dumbbell in one hand. Rest your other hand lightly on the bench, just for balance.',
       'Bend forward from your hips with a flat back, until your chest is nearly facing the floor.',
       'Lift your elbow until your upper arm is level with your body, forearm hanging straight down.',
       'Keep your upper arm still and straighten your elbow, so the dumbbell moves back and up.',
@@ -258,6 +258,18 @@ export const HOW_TO: Record<BuiltInId, HowTo> = {
     ],
     feel: 'The front of your thighs.',
     watch: 'Any ache in your knee, foot or ankle, or the bench tipping. Stop if you notice either.',
+    feet: 'Let them hang loose, off the floor. Nothing presses on them.',
+  },
+  'leg-curl': {
+    steps: [
+      'Lie face down with your knees just past the end of the pad. Rest the roller on the backs of your lower legs, above your heels.',
+      'Hold the bench and keep your hips pressed into the pad.',
+      'Bend your knees and bring the roller towards your bottom over about 2 seconds.',
+      'Stop before your hips lift. Lower for about 3 seconds, until your legs are almost straight.',
+    ],
+    feel: 'The backs of your thighs.',
+    watch: 'Hips lifting or your lower back arching, which means it is too heavy. Stop if your knee, foot or ankle aches.',
+    feet: 'Keep them relaxed. The roller sits above the ankles, never on them.',
   },
 };
 
@@ -297,7 +309,8 @@ export const SETUP: Record<BuiltInId, string> = {
   'triceps-kickback': 'Stand beside the bench, one hand on it for balance.',
   'close-grip-press': 'Bench flat.',
   'floor-press': 'A mat on the floor.',
-  'leg-extension': 'The leg extension, with your plates.',
+  'leg-extension': 'Leg attachment on. Sit up, roller on your shins.',
+  'leg-curl': 'Bench flat, leg attachment on. Lie face down.',
 };
 
 export const setupOf = (ex: Exercise): string => (SETUP as Record<string, string>)[ex.id] ?? '';

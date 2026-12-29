@@ -2,7 +2,8 @@ import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { DEFAULT_FINISH } from '../config/finishes';
 import { DEFAULT_PLAN, type Plan } from '../config/plan';
 import { DEFAULT_PAIN_LIMITS, type PainLimits } from '../logic/pain';
-import { adjustmentId, setId, type Adjustment, type LocalDate, type LoggedSet, type PushupSet, type Session } from './types';
+import { DEFAULT_BOXING, type BoxingChoice } from '../logic/boxing';
+import { adjustmentId, setId, type Adjustment, type BoxingSession, type LocalDate, type LoggedSet, type PushupSet, type Session } from './types';
 
 /** Things that have happened, and when. Only ever added to, on every device. */
 export type Marks = Record<string, LocalDate>;
@@ -36,17 +37,20 @@ export interface Settings {
   seen: Marks;
   /** Each routine stretched and the day, such as "2026-01-05:hips". */
   stretched: Marks;
+  /** How the last boxing workout was set up. */
+  boxing: BoxingChoice;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   plan: DEFAULT_PLAN, painLimits: DEFAULT_PAIN_LIMITS, restSound: false, legExtensionChecks: [],
   useLegExtension: false, plateKg: [], installHintHidden: false, dialFinish: DEFAULT_FINISH,
   theme: 'dial-blue', extras: 'full', surprise: false, dialSound: 'off', restScene: 'ring', numberStyle: 'plain', title: [], notes: [], found: {}, seen: {}, stretched: {},
+  boxing: DEFAULT_BOXING,
 };
 
 /** Each setting is synced by itself, so changing one cannot undo another device's change to a different one. */
 export const SYNCED_SETTINGS = ['plan', 'painLimits', 'restSound', 'legExtensionChecks', 'useLegExtension', 'plateKg', 'dialFinish',
-  'theme', 'extras', 'surprise', 'dialSound', 'restScene', 'numberStyle', 'title', 'notes', 'found', 'seen', 'stretched'] as const;
+  'theme', 'extras', 'surprise', 'dialSound', 'restScene', 'numberStyle', 'title', 'notes', 'found', 'seen', 'stretched', 'boxing'] as const;
 
 /** These are joined together instead of the latest one winning. */
 export const JOINED = ['found', 'seen', 'stretched'] as const;
@@ -63,6 +67,7 @@ export interface AppData {
   sets: LoggedSet[];
   adjustments: Adjustment[];
   pushups: PushupSet[];
+  boxing: BoxingSession[];
   settings: Settings;
 }
 
@@ -72,7 +77,8 @@ export type Change =
   | { put: 'settings'; value: Settings }
   | { put: 'adjustment'; value: Adjustment }
   | { put: 'pushup'; value: PushupSet }
-  | { remove: 'session' | 'set' | 'adjustment' | 'pushup'; id: string }
+  | { put: 'boxing'; value: BoxingSession }
+  | { remove: 'session' | 'set' | 'adjustment' | 'pushup' | 'boxing'; id: string }
   /** Empties everything. Used just before restoring a backup, in the same save. */
   | { clear: 'all' };
 
@@ -95,10 +101,10 @@ export interface SyncDoc {
   editedAt: number;
 }
 
-/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. 2 added the stores for syncing, 3 pushups. */
-const DB_VERSION = 3;
+/** Only goes up when the database's own shape changes, unlike SCHEMA_VERSION. 2 added the stores for syncing, 3 pushups, 4 boxing. */
+const DB_VERSION = 4;
 
-const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments', pushup: 'pushups' } as const;
+const STORES = { session: 'sessions', set: 'sets', settings: 'settings', adjustment: 'adjustments', pushup: 'pushups', boxing: 'boxing' } as const;
 const DATA = Object.values(STORES);
 /**
  * outbox: keys of records the account does not have yet.
@@ -133,10 +139,13 @@ export class LocalStorage implements AppStorage {
 
   private open(): Promise<IDBPDatabase> {
     this.db ??= openDB(this.name, DB_VERSION, {
-      upgrade(db, from) {
-        if (from < 1) for (const store of DATA.filter((s) => s !== 'pushups')) db.createObjectStore(store);
+      upgrade(db, from, _to, tx) {
+        if (from < 1) for (const store of DATA.filter((s) => s !== 'pushups' && s !== 'boxing')) db.createObjectStore(store);
         if (from < 2) for (const store of SYNC) db.createObjectStore(store);
         if (from < 3) db.createObjectStore('pushups');
+        if (from < 4) db.createObjectStore('boxing');
+        // The old version ignored any boxing the account already had, so look through everything once more.
+        if (from >= 2 && from < 4) void tx.objectStore('meta').delete('cursor');
       },
       blocking: () => this.close(),
       terminated: () => { this.db = null; },
@@ -163,11 +172,12 @@ export class LocalStorage implements AppStorage {
   load(): Promise<AppData> {
     return this.attempt(async (db) => {
       const tx = db.transaction(DATA);
-      const [sessions, sets, adjustments, pushups, settings] = await Promise.all([
+      const [sessions, sets, adjustments, pushups, boxing, settings] = await Promise.all([
         tx.objectStore('sessions').getAll(), tx.objectStore('sets').getAll(),
-        tx.objectStore('adjustments').getAll(), tx.objectStore('pushups').getAll(), tx.objectStore('settings').get('main'),
+        tx.objectStore('adjustments').getAll(), tx.objectStore('pushups').getAll(), tx.objectStore('boxing').getAll(),
+        tx.objectStore('settings').get('main'),
       ]);
-      return { sessions, sets, adjustments, pushups, settings: { ...DEFAULT_SETTINGS, ...settings } };
+      return { sessions, sets, adjustments, pushups, boxing, settings: { ...DEFAULT_SETTINGS, ...settings } };
     });
   }
 
@@ -342,6 +352,6 @@ function keyOf(change: Extract<Change, { put: string }>): string {
     case 'set': return setId(change.value);
     case 'settings': return 'main';
     case 'adjustment': return adjustmentId(change.value);
-    case 'pushup': return change.value.id;
+    case 'pushup': case 'boxing': return change.value.id;
   }
 }

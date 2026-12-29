@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { go, useToday, useWide } from '../app/hooks';
 import { historyOf, store, useApp } from '../app/store';
 import type { ExerciseId } from '../config/exercises';
-import { catalogOf, exercisesFor } from '../config/plan';
+import { catalogOf } from '../config/plan';
 import { adjustmentId } from '../data/types';
 import { planText, reasonText, shortDate, VARIANT_CUE, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
@@ -12,6 +12,8 @@ import { readyEstimate, statusOf, totalReps } from '../logic/ready';
 import { Icon, Sheet } from './bits';
 import { Body } from './Body';
 import { LineChart, WeekBars } from './Chart';
+import { HowToSheet } from './HowTo';
+import { Mover } from './Mover';
 
 export function Progress() {
   const app = useApp();
@@ -19,10 +21,10 @@ export function Progress() {
   const today = useToday();
   const { states, weeks } = useMemo(() => {
     const history = historyOf(app);
-    const { plan, useLegExtension } = app.settings;
+    const { plan } = app.settings;
     // Everything in the plan, plus anything done before that has since been taken out.
     const used = new Set(app.sets.map((s) => s.exerciseId).filter((id) => id in catalogOf(plan)));
-    const planned = new Set([...plan.workouts.flatMap((w) => exercisesFor(w.id, useLegExtension, plan)), ...used]);
+    const planned = new Set([...plan.workouts.flatMap((w) => w.exercises), ...used]);
     return {
       states: [...planned].map((id) => exerciseState(history, id, today)).sort(byStatus),
       weeks: sessionsPerWeek(history, today).map((w) => ({ label: shortDate(w.monday), count: w.count })),
@@ -45,23 +47,25 @@ export function Progress() {
           {!wide && <button className="btn" onClick={() => go('history')}>See full history</button>}
         </section>
       )}
-      {started && app.settings.extras !== 'off' && <Body />}
       <ul className="list panel">
         {states.map((s) => (
           <li key={s.exerciseId}>
+            <i className="thumb"><Mover id={s.exerciseId} /></i>
             <a className="list-main" href={`#/exercise/${s.exerciseId}`}>
               <strong>{s.ex.name}</strong>
-              <span className={['ready', 'once-more', 'nearly-ready'].includes(statusOf(s)) ? 'near' : 'quiet'}>{headline(s)}</span>
+              <span className={isNear(s) ? 'near' : 'quiet'}>{headline(s)}</span>
             </a>
             <span className="soft small">{weightText(s.ex, s.kg)}</span>
             <Icon name="next" />
           </li>
         ))}
       </ul>
+      {started && app.settings.extras !== 'off' && <Body />}
     </main>
   );
 }
 
+const isNear = (s: ExerciseState) => ['ready', 'once-more', 'nearly-ready'].includes(statusOf(s));
 const repsList = (e: Entry) => e.sets.map((s) => s.reps).join(', ');
 
 export function ExerciseProgress({ id }: { id: ExerciseId }) {
@@ -70,6 +74,7 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
   const wide = useWide();
   const [changing, setChanging] = useState(false);
   const [all, setAll] = useState(false);
+  const [learning, setLearning] = useState(false);
   const state = useMemo(() => exerciseState(historyOf(app), id, today), [app, id, today]);
   const { ex, entries, run } = state;
   const goal = state.top * ex.sets;
@@ -107,7 +112,7 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
       <div className="tiles">
         <div className="panel"><strong>{totalReps(latest)}</strong><span>of {goal} reps</span></div>
         <div className="panel"><strong>{averageText(run)}</strong><span>a session</span></div>
-        <div className="panel"><strong>{suggestion.target}s</strong><span>next target</span></div>
+        <div className="panel"><strong>{suggestion.target}</strong><span>reps next time</span></div>
       </div>
     ),
     next: (
@@ -176,12 +181,12 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
     <main className="page">
       <header className="row">
         <button className="icon-btn" aria-label="Back" onClick={() => history.length > 1 ? history.back() : go('progress')}><Icon name="back" /></button>
-        <div className="soft">{ex.name}, {weightText(ex, state.kg)}</div>
-        <div style={{ width: 44 }} />
+        <button className="chip" onClick={() => setLearning(true)}>How to</button>
       </header>
       <div>
-        <h1 className="headline">{headline(state).replace(/ kg$/, '\u00a0kg')}</h1>
-        <p className="soft sub">{estimateText(state)}</p>
+        <h1 className="headline">{ex.name}</h1>
+        <p className="sub now-at"><strong>{weightText(ex, state.kg).replace(/^./, (c) => c.toUpperCase())}</strong><span className={isNear(state) ? 'near' : 'soft'}>{headline(state)}</span></p>
+        <p className="soft">{estimateText(state)}</p>
       </div>
 
       {wide ? (
@@ -190,6 +195,7 @@ export function ExerciseProgress({ id }: { id: ExerciseId }) {
           <div className="stack">{show('tiles', 'next', 'bests')}</div>
         </div>
       ) : show('chart', 'tiles', 'next', 'allTime', 'bests', 'sessions')}
+      {learning && <HowToSheet id={id} onClose={() => setLearning(false)} />}
       {changing && <ChangeNext state={state} onClose={() => setChanging(false)} />}
     </main>
   );

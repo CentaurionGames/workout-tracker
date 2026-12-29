@@ -1,5 +1,5 @@
 import type { Exercise, Variant } from '../config/exercises';
-import { DIAL_KG } from '../config/weights';
+import { DIAL_KG, PLATE_LOADS } from '../config/weights';
 
 /** One level of difficulty. */
 export interface Rung {
@@ -30,7 +30,7 @@ export function ladderFor(ex: Exercise, plateKg: readonly number[] = []): Rung[]
     case 'bodyweight-dial': return [rung(0), ...dial(5)];
     case 'variant': return ex.harderVariant ? [rung(0), rung(0, ex.harderVariant)] : [rung(0)];
     case 'plates': {
-      const plates = [...new Set(plateKg)].filter((kg) => kg > 0).sort((a, b) => a - b);
+      const plates = [...new Set(plateKg.length > 0 ? plateKg : PLATE_LOADS)].filter((kg) => kg > 0).sort((a, b) => a - b);
       return [rung(0), ...plates.map((kg) => rung(kg))];
     }
     case 'fixed': return [rung(ex.startKg)];

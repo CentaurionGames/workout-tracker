@@ -6,6 +6,7 @@ import { historyOf, store, useApp, useExercise } from '../app/store';
 import { swapOptions, type ExerciseId } from '../config/exercises';
 import { catalogOf, exercisesFor, workoutName } from '../config/plan';
 import { levelFor, xpForLevel } from '../game/levels';
+import { Medal, SmallArt } from '../game/art';
 import { CRATES } from '../game/secrets';
 import { occasion, surprisePair } from '../game/show';
 import { addDays, longDate, minutesFor, nextPlannedDay, planText, weekdayName, weekdayOf } from '../logic/describe';
@@ -17,10 +18,16 @@ import { streak } from '../logic/streak';
 import { setCounts, workoutOrder } from '../logic/workout';
 import { Icon, PainScale, Sheet, SwapSheet } from './bits';
 import { stars } from './Collection';
+import { Art } from './Art';
+import { BoxingCard } from './Boxing';
+import { HowToSheet } from './HowTo';
 import { DayNote, Hat, Lodger, YearSummary } from './Extras';
 import { EndPanel } from './EndPanel';
+import { LegCard } from './LegAttachment';
 import { PainHelp } from './PainHelp';
+import { Mover } from './Mover';
 import { PushupCard } from './Pushups';
+import { BossAhead } from './Rival';
 import { StretchCard } from './Stretch';
 import { SyncLine } from './SyncPanel';
 
@@ -36,6 +43,7 @@ export function Today() {
   const [swapped, setSwapped] = useState<ReadonlySet<string>>(new Set());
   const [instead, setInstead] = useState<ReadonlyMap<ExerciseId, ExerciseId>>(new Map());
   const [choosing, setChoosing] = useState<ExerciseId | null>(null);
+  const [learning, setLearning] = useState<ExerciseId | null>(null);
   const [asking, setAsking] = useState(false);
   const [ending, setEnding] = useState(false);
 
@@ -45,7 +53,7 @@ export function Today() {
     return {
       workout, streak: streak(history, today),
       doneToday: finishedToday(history, today),
-      states: exercisesFor(workout, app.settings.useLegExtension, plan).map((id) => exerciseState(history, instead.get(id) ?? id, today)),
+      states: exercisesFor(workout, plan).map((id) => exerciseState(history, instead.get(id) ?? id, today)),
     };
   }, [app, today, instead]);
   const ids = view.states.map((s) => s.exerciseId);
@@ -68,6 +76,9 @@ export function Today() {
   const crate = CRATES.find((c) => !shown.has.has(`crate:${c.n}`));
   const until = crate ? crate.sessions - journey.sessions : 99;
   const weeks = view.streak.weeks;
+  const resting = !active && (view.doneToday || rested !== undefined);
+  const picture = resting ? 'h-rest' : heroFor(name, ids.map((id) => exercise(id).muscle));
+  const rank = shown.ranks.at(-1);
 
   const begin = () => {
     const skipped = skips.map((s) => {
@@ -83,17 +94,18 @@ export function Today() {
   return (
     <main className="page today">
       <header className="row">
-        <div className="quiet">{longDate(today)}{isLateNight() && <span className="small late">Still counts until 4 am</span>}</div>
+        <div className="quiet">{wide ? longDate(today) : longDate(today).replace(/^(\w{3})\w*/, '$1')}{isLateNight() && <span className="small late">Still counts until 4 am</span>}</div>
         {!wide && (
           <div className="row gap8">
-            {extras ? <a className="badge plain" href="#/collection">Level {level}{stars(level)}{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{special.birthday > 0 && <Hat />}<Lodger today={today} /></a>
+            {extras ? <a className="badge plain" href="#/collection">{rank && <Medal rank={rank.id} size={34} />}Level {level}{stars(level)}{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{special.birthday > 0 && <Hat />}<Lodger today={today} /></a>
               : <div className="badge">Level {level}</div>}
             <a className="icon-btn" href="#/settings" aria-label="Settings"><Icon name="settings" /></a>
           </div>
         )}
       </header>
-      <div>
-        <h1 className={name.length > 11 ? 'big long' : 'big'}>{name}</h1>
+      <div className="hero">
+        <Art key={picture} name={picture} eager />
+        <h1 className={name.length > 11 ? 'big long' : name.length > 8 ? 'big mid' : 'big'}>{name}</h1>
         <div className="quiet sub">
           {view.doneToday && !active ? `Done for today. Next one is ${weekdayName(nextPlannedDay(today, plan.days))}`
             : `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}, about ${minutesFor(ids.map(exercise))} min`}
@@ -107,7 +119,7 @@ export function Today() {
         )}
       </div>
       <WeekStrip today={today} />
-      {extras && !active && (shown.waiting.length > 0 ? <a className="crate-hint" href="#/collection">{shown.waiting.length === 1 ? 'A crate is' : `${shown.waiting.length} crates are`} waiting to be opened</a>
+      {extras && !active && (shown.waiting.length > 0 ? <a className="crate-hint" href="#/collection"><SmallArt id="closed" size={48} />{shown.waiting.length === 1 ? 'A crate is' : `${shown.waiting.length} crates are`} waiting to be opened</a>
         : until <= 3 && journey.sessions > 0 && <p className="quiet small">A crate in {until} {until === 1 ? 'session' : 'sessions'}</p>)}
       {extras && special.birthday > 0 && <YearSummary years={special.birthday} />}
       {extras && !active && <DayNote day={special} />}
@@ -169,7 +181,9 @@ export function Today() {
                 });
                 return (
                   <li key={s.exerciseId} className={off && !on ? 'off' : ''} style={{ animationDelay: `${i * 50}ms` }}>
-                    <span>{shown.ex.name}</span>
+                    <button className="plan-how" aria-label={`How to do ${shown.ex.name.toLowerCase()}`} onClick={() => setLearning(shown.exerciseId)} />
+                    <i className="thumb"><Mover id={shown.exerciseId} /></i>
+                    <span className="plan-name">{shown.ex.name}</span>
                     {!off && swapOptions(s.exerciseId, ids).length > 0
                       && <button className="chip push" aria-label={`Swap ${s.ex.name}`} onClick={() => setChoosing(s.exerciseId)}>Swap</button>}
                     {other ? <button className="chip" onClick={flip}>{on ? 'Skip it instead' : `Swap for ${other.ex.name.toLowerCase()}`}</button>
@@ -177,6 +191,7 @@ export function Today() {
                   </li>
                 );
               })}
+              <li className="plan-edit"><span className="quiet">Tap one to see how.</span><a className="text-link inline" href={`#/plan/${view.workout}`}>Edit this workout</a></li>
             </ul>
           )}
           {advice === 'rest'
@@ -189,17 +204,20 @@ export function Today() {
       {wide && active && (
         <ul className="plan" aria-label="Sets so far">
           {workoutOrder(active).map((id) => (
-            <li key={id}><span>{index.def(active, id).name}</span>
+            <li key={id}><i className="thumb"><Mover id={id} /></i><span className="plan-name">{index.def(active, id).name}</span>
               <span className="soft">{index.get(active, id).length} of {index.def(active, id).sets} sets</span></li>
           ))}
         </ul>
       )}
       {wide && !active && (morning || rested) && (
         <ul className="plan" aria-label={`Exercises in ${name}`}>
-          {view.states.map((s) => <li key={s.exerciseId}><span>{s.ex.name}</span><span className="soft">{planText(s.ex, s.suggestion)}</span></li>)}
+          {view.states.map((s) => <li key={s.exerciseId}><i className="thumb"><Mover id={s.exerciseId} /></i><span className="plan-name">{s.ex.name}</span><span className="soft">{planText(s.ex, s.suggestion)}</span></li>)}
         </ul>
       )}
+      {!active && !rested && <BossAhead states={view.states} />}
+      {!active && !rested && (advice === null || advice === 'full') && <LegCard />}
       {!active && <StretchCard />}
+      {!active && <BoxingCard />}
       {!active && <PushupCard />}
       <PainHelp />
       {!wide && <SyncLine />}
@@ -215,6 +233,7 @@ export function Today() {
             setChoosing(null);
           }} />
       )}
+      {learning && <HowToSheet id={learning} progress onClose={() => setLearning(null)} />}
       {asking && (
         <Sheet title="Train again today?" onClose={() => setAsking(false)}>
           <p>You've already finished a workout today. Rest is part of getting stronger, and this one will wait.</p>
@@ -232,6 +251,15 @@ export function Today() {
     const { logged, planned } = setCounts(session, index);
     return `${logged} of ${planned} sets logged.`;
   }
+}
+
+/** The kit for whatever most of the workout trains. */
+function heroFor(name: string, muscles: readonly string[]): string {
+  if (/\bleg/i.test(name)) return 'h-legs';
+  if (/\bcore/i.test(name)) return 'h-core';
+  const count = (m: string) => muscles.filter((x) => x === m).length;
+  const lower = count('legs') + count('core');
+  return lower * 2 < muscles.length || muscles.length === 0 ? 'h-strength' : count('core') > count('legs') ? 'h-core' : 'h-legs';
 }
 
 function MorningCheck({ id, day, today }: { id: string; day: string; today: string }) {

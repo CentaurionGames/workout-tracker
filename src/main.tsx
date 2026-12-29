@@ -1,8 +1,12 @@
 import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/big-shoulders/wght.css';
 import './styles.css';
 import './dials.css';
 import './looks.css';
+import './scene.css';
 import './stretch.css';
+import './mover.css';
+import './boxing.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

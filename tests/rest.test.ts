@@ -28,12 +28,12 @@ describe('which workout is next', () => {
 describe('finished sessions', () => {
   const finished = (log: Log) => countsAsFinished(log.sessions[0]!, new SetIndex(log.sets));
   it('needs half of the sets', () => {
-    const plan = { 'flat-press': { reps: [8, 8, 8] }, 'one-arm-row': { reps: [8, 8, 8] }, curl: { reps: [10] } };
+    const plan = { 'flat-press': { reps: [8, 8, 8] }, 'one-arm-row': { reps: [8, 8, 8] }, curl: { reps: [10, 10] } };
     const log = new Log();
     log.add(0, 'A', plan);
-    expect(finished(log)).toBe(false); // 7 of 15
-    log.sets.push({ ...log.sets.at(-1)!, n: 2 });
-    expect(finished(log)).toBe(true); // 8 of 15
+    expect(finished(log)).toBe(false); // 8 of 17
+    log.sets.push({ ...log.sets.at(-1)!, exerciseId: 'ab-roller', n: 1 });
+    expect(finished(log)).toBe(true); // 9 of 17
   });
   it('a repeated save of one set counts once, and the last write wins', () => {
     const log = new Log().series('flat-press', 13.5, [[8, 8, 8]]);
@@ -46,7 +46,7 @@ describe('finished sessions', () => {
     const session = log.add(0, 'A', { 'flat-press': { reps: [8, 8] } });
     expect(finished(log)).toBe(false);
     session.skipped = skipRestForPain(session, new SetIndex(log.sets));
-    expect(session.skipped).toHaveLength(6);
+    expect(session.skipped).toHaveLength(7);
     expect(finished(log)).toBe(true);
   });
 });
@@ -56,14 +56,14 @@ describe('pain check', () => {
     'a score of %i gives %s', (score, mode) => expect(painPlan(score)).toBe(mode));
   it('turns off leg and foot-load work only', () => {
     expect(painSkips(exercisesFor('A')).map((s) => s.exerciseId)).toEqual(['one-arm-row', 'glute-bridge']);
-    expect(painSkips(exercisesFor('B')).map((s) => s.exerciseId)).toEqual(['side-leg-raise']);
+    expect(painSkips(exercisesFor('B')).map((s) => s.exerciseId)).toEqual(['side-leg-raise', 'triceps-kickback']);
   });
   it('offers a different seated stand-in for each leg exercise', () => {
     const three = threeDayPlan(DEFAULT_PLAN);
     const swapsFor = (id: string) => Object.fromEntries(painSwaps(three.workouts.find((w) => w.id === id)!.exercises));
     expect(swapsFor('A')).toEqual({ 'one-arm-row': 'chest-row', 'triceps-kickback': 'close-grip-press', 'glute-bridge': 'dead-bug' });
     expect(swapsFor('B')).toEqual({ 'glute-bridge': 'ab-roller' });
-    expect(swapsFor('C')).toEqual({ 'goblet-squat': 'shoulder-press', 'romanian-deadlift': 'rear-delt-fly', 'side-leg-raise': 'dead-bug', 'triceps-kickback': 'close-grip-press' });
+    expect(swapsFor('C')).toEqual({ 'goblet-squat': 'shoulder-press', 'romanian-deadlift': 'rear-delt-fly', 'side-leg-raise': 'dead-bug' });
     expect(painSwap('one-arm-row', exercisesFor('A'))).toBe('chest-row');
     expect(painSwap('one-arm-row', ['one-arm-row', 'chest-row'])).toBeNull();
   });

@@ -26,7 +26,7 @@ export function Crate({ n, onClose }: { n: number; onClose: () => void }) {
   return (
     <Cover kind={`crate${fresh ? ' opening' : ''}`} label={crate.name} onClose={onClose}>
       <div className="crate-in">
-        {fresh && <div className="lid" aria-hidden="true"><SmallArt id="closed" size={150} /></div>}
+        {fresh && <div className="lid" aria-hidden="true"><SmallArt id="closed" size={230} className="shut" /><SmallArt id="open" size={270} className="burst" /></div>}
         <div className="crate-out stack">
           {tower ? <div className="tower-box"><Tower size={Math.min(380, innerHeight * 0.46)} lighthouse={n >= 18} door={n === 20} /></div>
             : crate.from ? <div className="postcard"><BossArt id={crate.from} size={120} /><p>{crate.line}</p></div>

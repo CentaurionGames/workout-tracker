@@ -69,6 +69,7 @@ const count = async () => Number((await page.getByRole('status').first().innerTe
 await page.locator('.session-row').first().waitFor();
 const all = await count();
 await shot('25-history', false);
+await button('Filter').click();
 await page.getByLabel('Workout').selectOption('A');
 assert.ok((await count()) < all);
 await page.getByLabel('Exercise').selectOption('flat-press');

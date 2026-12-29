@@ -53,3 +53,28 @@ export function ring(note: number): void {
   tone(hz, 1.6, 0.2);
   tone(hz * 2.76, 0.7, 0.05);
 }
+
+/** A ringside bell, struck once for each `times`. */
+export function playBell(times = 1): void {
+  for (let i = 0; i < times; i++) {
+    const at = i * 0.32;
+    [[830, 1.5, 0.34], [1246, 1.1, 0.16], [2093, 0.7, 0.1], [2790, 0.35, 0.07]].forEach(([hz, seconds, loud]) => tone(hz!, seconds!, loud!, 'triangle', at));
+  }
+}
+/** Two blocks of wood knocked together: ten seconds to go. */
+export function playClapper(): void {
+  [0, 0.14, 0.28].forEach((at) => { tone(1150, 0.05, 0.4, 'square', at); tone(620, 0.07, 0.3, 'triangle', at); });
+}
+export const playCount = (last = false): void => tone(last ? 1040 : 700, last ? 0.35 : 0.12, 0.25);
+
+const speech = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+/** Says it out loud, dropping anything still being said. Works offline, with the phone's own voice. */
+export function say(text: string, rate = 1): void {
+  if (!speech) return;
+  speech.cancel();
+  const words = new SpeechSynthesisUtterance(text);
+  words.lang = 'en-GB';
+  words.rate = rate;
+  speech.speak(words);
+}
+export const hush = (): void => speech?.cancel();

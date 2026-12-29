@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, lookup, type BuiltInId as ExerciseId } from '../src/config/exercises';
 import { exercisesFor } from '../src/config/plan';
+import { PLATE_LOADS, platesFor } from '../src/config/weights';
 import { exerciseState } from '../src/logic/progression';
 import { day, Log } from './helpers';
 
@@ -162,21 +163,21 @@ describe('special cases', () => {
     expect(next(log, 'med-ball-twist', 60)).toMatchObject({ kg: 7, target: 10, reason: 'hold' });
   });
   it('leg extension uses the plates the owner has', () => {
-    const log = new Log().series('leg-extension', 0, [[15, 15], [15, 15]]);
+    const log = new Log().series('leg-extension', 0, [[20, 20, 20], [20, 20, 20]]);
+    expect(next(log, 'leg-extension')).toMatchObject({ kg: 5, target: 10 });
     expect(exerciseState({ ...log.history, plateKg: [5, 2.5] }, 'leg-extension', day(4)).suggestion)
       .toMatchObject({ kg: 2.5, target: 10 });
   });
 });
 
 describe('the plan', () => {
-  it('has 15 sets in each workout', () => {
-    for (const w of ['A', 'B'] as const) {
-      expect(exercisesFor(w).reduce((n, id) => n + lookup(EXERCISES, id).sets, 0)).toBe(15);
-    }
+  it('has about 16 sets in each workout', () => {
+    const sets = (w: string) => exercisesFor(w).reduce((n, id) => n + lookup(EXERCISES, id).sets, 0);
+    expect([sets('A'), sets('B')]).toEqual([17, 15]);
   });
-  it('uses leg extension only when switched on', () => {
-    expect(exercisesFor('B')).toContain('side-leg-raise');
-    expect(exercisesFor('B', true)).toContain('leg-extension');
-    expect(exercisesFor('B', true)).not.toContain('side-leg-raise');
+  it('knows every load the plates can make, and which ones to put on', () => {
+    expect(PLATE_LOADS).toEqual([5, 10, 15, 20, 25, 30]);
+    expect(PLATE_LOADS.map((kg) => platesFor(kg))).toEqual([[5], [10], [10, 5], [10, 10], [10, 10, 5], [10, 10, 5, 5]]);
+    expect(platesFor(12)).toBeNull();
   });
 });

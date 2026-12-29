@@ -8,6 +8,7 @@ import {
   recentWeeks, weekTarget, weekTotal,
 } from '../logic/pushups';
 import { finishedToday } from '../logic/sessions';
+import { Art } from './Art';
 import { Icon, Rolling } from './bits';
 
 function usePushups() {
@@ -28,15 +29,15 @@ export function PushupCard() {
   const style = lastStyle(pushups);
   const harder = harderStyle(pushups, style);
   return (
-    <section className="panel stack pushup-card" aria-label="Pushups">
+    <a className="panel plain stack pushup-card" href="#/pushups">
+      <Art name="h-pushups" />
       <div>
-        <div className="row baseline gap12"><strong>Pushups</strong><span className="quiet small">{PUSHUP_STYLE[style].name}</span></div>
+        <div className="row baseline gap12"><strong>Pushups <Icon name="next" size={20} /></strong><span className="quiet small">{PUSHUP_STYLE[style].name}</span></div>
         <p className="soft">{nextGoal(pushups, style)}.{harder && ` Ready for ${PUSHUP_STYLE[harder].name.toLowerCase()}?`}</p>
       </div>
       <WeekBar week={week} target={target} />
       {note && <p className="quiet small">{note}</p>}
-      <a className="btn" href="#/pushups">Log pushups</a>
-    </section>
+    </a>
   );
 }
 
@@ -74,9 +75,10 @@ export function Pushups() {
 
   return (
     <main className="page pushups">
-      <header className="row gap12">
+      <header className="row gap12 hero">
+        <Art name="h-pushups" eager />
         {!wide && <a className="icon-btn" href="#/" aria-label="Back to Today"><Icon name="back" /></a>}
-        <h1 className="grow">Pushups</h1>
+        <h1 className="grow big">Pushups</h1>
       </header>
 
       <section className="panel stack">
@@ -125,10 +127,10 @@ export function Pushups() {
         <h2>This week</h2>
         <WeekBar week={week} target={target} />
         <p className="quiet small">Reach the target and next week's goes up a little. Miss it and it stays the same.</p>
-        <PushupWeeks pushups={pushups} today={today} />
+        {pushups.length > 0 && <PushupWeeks pushups={pushups} today={today} />}
       </section>
 
-      <section className="stack">
+      {pushups.length > 0 && <section className="stack">
         <h2>Best sets</h2>
         <ul className="list panel">
           {PUSHUP_STYLES.map((s) => (
@@ -138,7 +140,7 @@ export function Pushups() {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
       <section className="stack">
         <h2>Milestones</h2>

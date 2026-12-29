@@ -3,6 +3,7 @@ import { useToday } from '../app/hooks';
 import { useRewards } from '../app/rewards';
 import { historyOf, useApp } from '../app/store';
 import { levelFor, xpForLevel } from '../game/levels';
+import { Medal } from '../game/art';
 import { occasion } from '../game/show';
 import { streak } from '../logic/streak';
 import { Icon } from './bits';
@@ -10,8 +11,8 @@ import { stars } from './Collection';
 import { Hat, Lodger } from './Extras';
 import { SyncLine } from './SyncPanel';
 
-const LINKS = [['', 'Today', 'home'], ['progress', 'Progress', 'chart'], ['history', 'History', 'list'],
-  ['exercises', 'Exercises', 'dumbbell'], ['stretch', 'Stretch', 'stretch'], ['pushups', 'Pushups', 'pushup'], ['settings', 'Settings', 'settings']] as const;
+const LINKS = [['', 'Today', 'home'], ['boxing', 'Boxing', 'glove'], ['stretch', 'Stretch', 'stretch'], ['progress', 'Progress', 'chart'],
+  ['exercises', 'Exercises', 'dumbbell'], ['history', 'History', 'list'], ['pushups', 'Pushups', 'pushup'], ['settings', 'Settings', 'settings']] as const;
 const UNDER: Record<string, string> = { exercise: 'progress', session: 'history', plan: 'settings', collection: '-' };
 
 /** The left menu on a tablet or computer. */
@@ -28,6 +29,7 @@ export function Side({ page }: { page: string }) {
   return (
     <div className="side">
       <div className="side-level">
+        {on && shown.ranks.length > 0 && <Medal rank={shown.ranks.at(-1)!.id} size={96} />}
         {on ? <a className="plain level-link" href="#/collection"><strong>Level {level}{stars(level)}</strong>{shown.fresh.length > 0 && <i className="dot" role="img" aria-label="Something new" />}{birthday && <Hat />}<Lodger today={today} /></a>
           : <strong>Level {level}</strong>}
         {on && app.settings.title.length === 2 && <p className="title-now">{app.settings.title.join(' ')}</p>}

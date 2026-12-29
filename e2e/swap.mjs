@@ -19,16 +19,17 @@ await page.goto(`${url}#/plan`);
 await button('Use the three-day plan').click();
 await has('Three-day plan set up');
 await page.evaluate(() => { location.hash = '/'; });
-await has('Triceps kickback');
+await has('Standing kickback');
 await shot('80-today');
 
-await button('Swap Triceps kickback').click();
+await button('Swap Standing kickback').click();
 await shot('81-swap');
 await page.locator('dialog .list-main', { hasText: 'Close-grip press' }).click();
 await closed();
 await button('Swap Close-grip press').waitFor();
-assert.equal(await page.locator('.plan li', { hasText: 'Triceps kickback' }).count(), 0);
+assert.equal(await page.locator('.plan li', { hasText: 'Standing kickback' }).count(), 0);
 
+await page.locator('#pain-before').scrollIntoViewIfNeeded();
 const box = await page.locator('#pain-before').boundingBox();
 await page.mouse.click(box.x + 22, box.y + 22);
 await button('Start workout').click();

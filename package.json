@@ -25,6 +25,7 @@
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+    "@fontsource-variable/big-shoulders": "^6.0.2",
     "@fontsource-variable/geist": "^5.3.1",
     "firebase": "^13.5.1",
     "idb": "^8.0.4",

@@ -96,7 +96,7 @@ describe('pushups in storage', () => {
   });
 
   it('are kept in a backup, and an older backup without them still restores', () => {
-    const data = { sessions: [], sets: [], adjustments: [], pushups: [set(0, 14, 'close')], settings: DEFAULT_SETTINGS };
+    const data = { sessions: [], sets: [], adjustments: [], pushups: [set(0, 14, 'close')], boxing: [], settings: DEFAULT_SETTINGS };
     expect(readBackup(toBackup(data)).data.pushups).toEqual(data.pushups);
     const old = JSON.parse(toBackup(data));
     delete old.pushups;
@@ -127,6 +127,7 @@ describe('getting ready during the rest', () => {
     expect(gearText(EXERCISES['glute-bridge'], 0)).toBe('No weight');
     expect(gearText(EXERCISES['med-ball-twist'], 7)).toBe('The 7 kg ball');
     expect(gearText(EXERCISES['leg-extension'], 5)).toBe('5 kg of plates');
+    expect(gearText(EXERCISES['leg-extension'], 25)).toBe('25 kg of plates, two 10s and a 5');
   });
   it('has a setup line for every exercise that comes with the app', () => {
     for (const id of Object.keys(EXERCISES)) expect(SETUP[id as keyof typeof SETUP]).toBeTruthy();

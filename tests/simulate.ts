@@ -30,9 +30,10 @@ export function simulate(days: number, lastDay: string, seed = 7): AppData {
     const exercises = exercisesFor(workout);
     const skipped = plan === 'reduced' ? painSkips(exercises) : [];
     let clock = at + 6 * 60_000;
+    const before = { sessions, sets: [...sets] };
     for (const exerciseId of exercises) {
       if (skipped.some((k) => k.exerciseId === exerciseId)) continue;
-      const { kg, variant, target } = exerciseState({ sessions, sets }, exerciseId, today).suggestion;
+      const { kg, variant, target } = exerciseState(before, exerciseId, today).suggestion;
       for (let n = 1; n <= lookup(EXERCISES, exerciseId).sets; n++) {
         const reps = Math.max(1, target - (random() < 0.16 ? 1 : 0) + (random() < 0.05 ? 1 : 0));
         clock += 120_000 + Math.floor((n * 37) % 40) * 1000;
@@ -41,5 +42,5 @@ export function simulate(days: number, lastDay: string, seed = 7): AppData {
     }
     sessions.push({ ...base, exercises, skipped, status: 'finished', painAfter: Math.min(10, painBefore + (random() < 0.1 ? 2 : 0)), painNextMorning: Math.floor(random() * 3) });
   }
-  return { sessions, sets, adjustments: [], pushups: [], settings: DEFAULT_SETTINGS };
+  return { sessions, sets, adjustments: [], pushups: [], boxing: [], settings: DEFAULT_SETTINGS };
 }

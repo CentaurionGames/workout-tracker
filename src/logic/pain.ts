@@ -29,6 +29,7 @@ const STAND_INS: Readonly<Record<string, readonly ExerciseId[]>> = {
   'glute-bridge': ['dead-bug', 'ab-roller'],
   'side-leg-raise': ['dead-bug', 'ab-roller'],
   'leg-extension': ['dead-bug', 'ab-roller'],
+  'leg-curl': ['ab-roller', 'dead-bug'],
 };
 
 /** The stand-in for each exercise that has one: never one already in the workout, and never the same one twice. */

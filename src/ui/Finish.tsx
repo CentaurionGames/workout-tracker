@@ -3,12 +3,12 @@ import { go, reducedMotion } from '../app/hooks';
 import { journeyOf, useRewards } from '../app/rewards';
 import { historyOf, localDate, store, useApp, useExercise } from '../app/store';
 import { shortName, workoutName } from '../config/plan';
-import { BossArt, SmallArt } from '../game/art';
+import { BossArt, Medal, SmallArt } from '../game/art';
 import { kgLifted } from '../game/journey';
 import { crateOf, type Crate as CrateInfo } from '../game/secrets';
 import { news, occasion } from '../game/show';
 import { levelFor, xpForLevel } from '../game/levels';
-import { XP, xpBySession } from '../game/xp';
+import { XP, xpBefore, xpBySession } from '../game/xp';
 import { longDate, nextPlannedDay, weekdayName } from '../logic/describe';
 import { countsAsFinished, indexOf, inOrder, nextWorkout } from '../logic/sessions';
 import { stretchMinutes } from '../logic/stretch';
@@ -27,7 +27,8 @@ export function Finish({ id }: { id: string }) {
   const result = useMemo(() => {
     const all = xpBySession(historyOf(app));
     const at = all.findIndex((s) => s.sessionId === id);
-    return at < 0 ? null : { xp: all[at]!, before: all.slice(0, at).reduce((sum, s) => sum + s.total, 0) };
+    const mine = app.sessions.find((s) => s.id === id);
+    return at < 0 || !mine ? null : { xp: all[at]!, before: xpBefore(historyOf(app), mine, all) };
   }, [app, id]);
   const session = app.sessions.find((s) => s.id === id);
   const { shown } = useRewards();
@@ -91,7 +92,7 @@ export function Finish({ id }: { id: string }) {
     <main className="finish" onPointerDown={() => setPart(1)}>
       {playing && part === 1 && <Moment reward={moment!} onClose={() => setPlaying(false)} />}
       {opening && <Crate n={crate!.n} onClose={() => { setOpening(false); setCrate(null); }} />}
-      <div>{longDate(session.localDate)}</div>
+      <div className="finish-head row"><span>{longDate(session.localDate)}</span>{extras !== 'off' && shown.ranks.length > 0 && <Medal rank={shown.ranks.at(-1)!.id} size={132} />}</div>
       <div>
         <div className="finish-xp">+{Math.round(xp.total * part)}</div>
         <h1 className="finish-for">XP for {xp.finished ? 'finishing' : 'the work you did in'} {workoutName(session.workout, plan, session.workoutName)}</h1>
@@ -117,20 +118,20 @@ export function Finish({ id }: { id: string }) {
       )}
       {crate && !playing && (
         <section className="finish-card">
-          <SmallArt id="closed" size={64} /><div className="grow"><strong>A crate has arrived</strong><div className="row gap8">
+          <SmallArt id="closed" size={104} /><div className="grow"><strong>A crate has arrived</strong><div className="row gap8">
             <button className="chip" onClick={() => setOpening(true)}>Open</button><button className="chip" onClick={() => setCrate(null)}>Save for later</button></div></div>
-        </section>
-      )}
-      {askNote && !noted && !crate && xp.finished && extras !== 'off' && (
-        <section className="finish-card">
-          <div className="grow"><WriteNote mark="letter:1" />
-            <button className="text-link" onClick={() => { setNoted(true); store.mark('seen', { 'letter:asked': localDate() }); }}>{seen['letter:1'] && notes.length > 0 ? 'Close' : 'No thanks'}</button></div>
         </section>
       )}
       <div className="finish-end">
         {stretch && <button className="btn big-btn ghost" onClick={() => go('stretch/after', true)}>Stretch for {stretchMinutes(stretch.stretches)} minutes</button>}
         <button className="btn big-btn white" onClick={() => go('', true)}>Done</button>
       </div>
+      {askNote && !noted && !crate && xp.finished && extras !== 'off' && (
+        <section className="finish-card">
+          <div className="grow"><WriteNote mark="letter:1" />
+            <button className="text-link" onClick={() => { setNoted(true); store.mark('seen', { 'letter:asked': localDate() }); }}>{seen['letter:1'] && notes.length > 0 ? 'Close' : 'No thanks'}</button></div>
+        </section>
+      )}
     </main>
   );
 }
