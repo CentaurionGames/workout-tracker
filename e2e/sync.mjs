@@ -93,7 +93,7 @@ await mac.signIn(owner);
 await mac.page.getByText('Synced', { exact: true }).waitFor();
 await mac.open('');
 await mac.has('Workout under way on your iPhone');
-await mac.has('1 of 15 sets logged.');
+await mac.has('1 of 17 sets logged.');
 await mac.shot('43-elsewhere');
 
 // Offline on the phone: log, force close, reopen, reconnect.
@@ -107,17 +107,17 @@ await phone.shot('44-offline');
 await phone.page.close();
 phone.page = await phone.context.newPage();
 await phone.page.goto(url);
-await phone.page.getByText('2 of 15 sets logged.').waitFor();
+await phone.page.getByText('2 of 17 sets logged.').waitFor();
 assert.equal(await count('sets'), 1);
 await phone.context.setOffline(false);
 await until('the offline set to arrive', async () => (await count('sets')) === 2);
-await mac.has('2 of 15 sets logged.');
+await mac.has('2 of 17 sets logged.');
 await phone.page.getByText('Synced', { exact: true }).waitFor();
 
 // Opened offline with nothing to send, then reconnected.
 await phone.context.setOffline(true);
 await phone.page.reload();
-await phone.page.getByText('2 of 15 sets logged.').waitFor();
+await phone.page.getByText('2 of 17 sets logged.').waitFor();
 await phone.page.waitForTimeout(12_000); // Firebase gives up waiting after 10 seconds.
 await phone.context.setOffline(false);
 await phone.page.getByText('Synced', { exact: true }).waitFor();
@@ -128,7 +128,7 @@ await mac.button('Continue here').click();
 await phone.page.getByText(/Workout under way on your/).waitFor();
 await finishSet(mac);
 await until('the third set', async () => (await count('sets')) === 3);
-await phone.page.getByText('3 of 15 sets logged.').waitFor();
+await phone.page.getByText('3 of 17 sets logged.').waitFor();
 
 // Signing out keeps the workouts here. Signing in again picks up without asking.
 await mac.open('settings/sync');
@@ -136,7 +136,7 @@ await mac.page.getByText('Synced', { exact: true }).waitFor();
 await mac.button('Sign out').click();
 await mac.page.getByLabel('Password').waitFor();
 await mac.open('');
-await mac.has('3 of 15 sets logged.');
+await mac.has('3 of 17 sets logged.');
 await mac.signIn(owner);
 await mac.page.getByText('Synced', { exact: true }).waitFor();
 
