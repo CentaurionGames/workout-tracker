@@ -1,13 +1,13 @@
 /* SPOILERS. Owner: please close this file. */
 /* Drawings */
-.art { display: block; overflow: visible; flex: none; } .badge-art { overflow: hidden; border-radius: 22%; }
+.art { display: block; overflow: visible; flex: none; }
 .art :is(.t1,.t2,.t3,.tk) { stroke: none; } .art :is(.l1,.l2,.l3,.lk) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .t1 { fill: var(--art-1); } .t2 { fill: var(--art-2); } .t3 { fill: var(--art-3); } .tk { fill: #0B0C0E; }
 .l1 { stroke: var(--art-1); } .l2 { stroke: var(--art-2); } .l3 { stroke: var(--art-3); } .lk { stroke: #0B0C0E; }
 .swap .t1 { fill: var(--art-2); } .swap .t2 { fill: var(--art-1); } .swap .l1 { stroke: var(--art-2); } .swap .l2 { stroke: var(--art-1); }
-.hidden-art :is(.t1,.t2,.t3,.tk) { fill: var(--edge-low); } .hidden-art :is(.l1,.l2,.l3,.lk) { stroke: var(--edge-low); } .hidden-art text { display: none; }
-.gold .t1 { fill: #A9761B; } .gold .t2 { fill: #E0AE3A; } .gold .l3 { stroke: #FFE9A8; }
-.badge-art.not-yet .t1 { fill: var(--raise); } .badge-art.not-yet .l2 { stroke: var(--edge-low); } .badge-art.not-yet .l3 { stroke: var(--edge); }
+
+
+.small-art.not-yet { filter: grayscale(1) brightness(.6) contrast(.9); } :root[data-light] .small-art.not-yet { filter: grayscale(1) opacity(.4); }
 
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rest-line); margin-left: 7px; flex: none; vertical-align: middle; }
 a.badge { position: relative; display: inline-flex; align-items: center; min-height: 44px; border-radius: 22px; } .level-link { position: relative; display: inline-flex; align-items: center; min-height: 44px; }
@@ -93,10 +93,10 @@ a.badge { position: relative; display: inline-flex; align-items: center; min-hei
 .shelf, .badges, .gallery, .swatches { display: grid; gap: 14px 10px; } .shelf { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); padding: 16px 12px; border-radius: 24px; background: var(--panel); }
 .shelf.lit { background: radial-gradient(90% 80% at 50% 0, color-mix(in srgb, #F2C14E 34%, var(--raise)), var(--raise) 75%); }
 .trophy { width: 100%; min-height: 110px; border: 0; background: none; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; font-size: 13px; line-height: 1.25; border-bottom: 3px solid var(--edge-low); }
-.badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); text-align: center; gap: 20px 10px; } .badges li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.25; } .badges .dot, .gallery .dot { position: absolute; top: 0; right: 22%; }
-.badge-art { border-radius: 50%; }
+.badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); text-align: center; gap: 20px 10px; } .shelf + .badges { margin-top: 14px; } .badges li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.25; } .badges .dot, .gallery .dot { position: absolute; top: 0; right: 22%; }
+
 .gallery { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); text-align: center; gap: 22px 12px; } .gallery li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.25; } .nobody { width: 110px; height: 110px; border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 600; background: var(--raise); color: var(--faint); }
-.facts { display: flex; flex-direction: column; gap: 14px; } .facts li { display: flex; align-items: center; gap: 16px; line-height: 1.3; } .facts li > span > .quiet { display: block; } .blurred .art { filter: blur(3px); }
+.facts { display: flex; flex-direction: column; gap: 14px; } .facts li { display: flex; align-items: center; gap: 16px; line-height: 1.3; } .facts li > span > .quiet { display: block; } .blurred .small-art { filter: brightness(0) invert(.27) blur(5px); } :root[data-light] .blurred .small-art { filter: brightness(0) opacity(.22) blur(5px); }
 .collection .list .dial.mini { --dial: 46px; margin-right: 8px; } .list-main .dot { margin-left: 8px; }
 .swatches { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); } .swatch { width: 100%; min-height: 104px; padding: 10px 4px; border: 2px solid transparent; border-radius: 20px; background: none; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 14px; line-height: 1.2; } .swatch i { width: 60px; height: 60px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hair), 0 6px 12px -6px var(--drop); flex: none; }
 .swatch[aria-pressed=true] { border-color: var(--blue); background: var(--raise); } .covered { color: var(--quiet); } .covered i { background: repeating-linear-gradient(45deg, var(--raise) 0 7px, var(--raise-high) 7px 14px); }

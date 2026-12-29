@@ -4,7 +4,7 @@ import { themeOf, themeVars } from '../app/look';
 import { useRewards } from '../app/rewards';
 import { store, useApp, useExercise } from '../app/store';
 import { finishOf } from '../config/finishes';
-import { BossArt, lightOf, Medal, SmallArt } from '../game/art';
+import { BadgeArt, BossArt, lightOf, Medal, SmallArt } from '../game/art';
 import type { Reward } from '../game/journey';
 import { badgeOf, bossOf, factLine, factOf } from '../game/show';
 import { ALL_MUSCLES, COSTUMES, GHOST, RANKS, SCOUTS, THEMES, type Rank } from '../game/secrets';
@@ -116,7 +116,7 @@ export function Moment({ reward, onClose }: { reward: Reward; onClose: () => voi
   if (reward.kind === 'muscles') {
     return (
       <Cover kind="awake" label={ALL_MUSCLES[Number(reward.id.split(':')[1])]!} ms={MOMENT_MS} onClose={onClose}>
-        <SmallArt id="arm" size={120} /><h2>{ALL_MUSCLES[Number(reward.id.split(':')[1])]}</h2><p className="quiet">All six muscle groups are level {reward.id.split(':')[1]}.</p>
+        <SmallArt id="arm" size={170} /><h2>{ALL_MUSCLES[Number(reward.id.split(':')[1])]}</h2><p className="quiet">All six muscle groups are level {reward.id.split(':')[1]}.</p>
       </Cover>
     );
   }
@@ -144,7 +144,7 @@ const LADDER = { weight: 'Lifted so far', height: 'Climbed so far, for fun', rep
 
 /** One line on the finish screen. */
 export function newsLine(reward: Reward, has: ReadonlySet<string>): { art: ReactNode; text: string } {
-  const small = (id: string) => <SmallArt id={id} size={36} />;
+  const small = (id: string) => <SmallArt id={id} size={48} />;
   switch (reward.kind) {
     case 'boss': { const b = bossOf(reward.id)!; return { art: small(`trophy-${b.id}`), text: `${b.name} beaten` }; }
     case 'ghost': return { art: small('trophy-you'), text: `${GHOST.name}: “${GHOST.won}”` };
@@ -153,7 +153,7 @@ export function newsLine(reward: Reward, has: ReadonlySet<string>): { art: React
     case 'crate': return { art: small('closed'), text: 'A crate is waiting in your collection' };
     case 'muscles': return { art: small('arm'), text: ALL_MUSCLES[Number(reward.id.split(':')[1])]! };
     case 'fact': { const f = factOf(reward.id)!; return { art: small(f.art), text: `${LADDER[f.ladder]}: ${factLine(f, has)}` }; }
-    case 'badge': { const b = badgeOf(reward.id)!; return { art: small('medal'), text: `${b.name}. ${b.card}` }; }
+    case 'badge': { const b = badgeOf(reward.id)!; return { art: <BadgeArt id={b.id} got size={52} />, text: `${b.name}. ${b.card}` }; }
     case 'scout': { const s = SCOUTS[reward.kg!]!; return { art: small(`scout-${reward.kg}`), text: `${s.name}: “${s.line}”` }; }
   }
 }

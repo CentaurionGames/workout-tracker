@@ -52,11 +52,11 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
   const scouts = [...new Set([...has].filter((id) => id.startsWith('scout:')).map((id) => Number(id.split(':')[2])))];
   const nextCrate = CRATES.find((c) => !has.has(`crate:${c.n}`));
   const trophies: { id: string; art: ReactNode; name: string }[] = [
-    { id: 'dumbbell', art: <SmallArt id="dumbbell" size={56} className={opened.has('crate:20') ? 'gold' : ''} />, name: opened.has('crate:20') ? 'A tiny gold dumbbell' : 'A tiny dumbbell' },
+    { id: 'dumbbell', art: <SmallArt id={opened.has('crate:20') ? 'goldbell' : 'dumbbell'} size={84} />, name: opened.has('crate:20') ? 'A tiny gold dumbbell' : 'A tiny dumbbell' },
     ...faces.map((b) => ({ id: b.id, art: <SmallArt id={`trophy-${b.id}`} size={84} />, name: b.trophy })),
-    ...CRATES.filter((c) => c.art && opened.has(`crate:${c.n}`)).map((c) => ({ id: c.art!, art: <SmallArt id={c.art!} size={56} />, name: c.name })),
+    ...CRATES.filter((c) => c.art && opened.has(`crate:${c.n}`)).map((c) => ({ id: c.art!, art: <SmallArt id={c.art!} size={84} />, name: c.name })),
     ...(ghostWins.length > 0 ? [{ id: 'you', art: <SmallArt id="trophy-you" size={84} />, name: 'An old photograph' }] : []),
-    ...(opened.has('crate:11') ? [{ id: 'tower', art: <Tower size={84} lighthouse={opened.has('crate:18')} door={opened.has('crate:20')} />, name: 'The Hundred' }] : []),
+    ...(opened.has('crate:11') ? [{ id: 'tower', art: opened.has('crate:18') ? <Tower size={84} lighthouse={opened.has('crate:18')} door={opened.has('crate:20')} /> : <SmallArt id="tower" size={84} />, name: 'The Hundred' }] : []),
   ];
   const tap = (id: string, i: number) => { if (id === 'gorrik' || opened.has('crate:16')) ring(i); };
   return (
@@ -142,7 +142,7 @@ function Everything({ fresh }: { fresh: ReadonlySet<string> }) {
         <section className="stack gap10">
           <h2>Opened crates</h2>
           <ul className="swatches">{CRATES.filter((c) => opened.has(`crate:${c.n}`)).map((c) => (
-            <li key={c.n}><button className="swatch" onClick={() => setCrate(c.n)}><SmallArt id={c.art ?? (c.from ? 'letter' : CRATE_ART[c.n - 1]!)} size={52} />{c.name}</button></li>))}</ul>
+            <li key={c.n}><button className="swatch" onClick={() => setCrate(c.n)}><SmallArt id={c.art ?? (c.from ? 'letter' : CRATE_ART[c.n - 1]!)} size={72} />{c.name}</button></li>))}</ul>
         </section>
       )}
       {opened.has('crate:14') && <details className="panel"><summary><h2>Title maker</h2><Icon name="down" /></summary><TitleMaker /></details>}

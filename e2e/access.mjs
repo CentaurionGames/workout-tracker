@@ -94,6 +94,25 @@ async function controls(page, where, touch) {
       if (Math.round(r.height) < 44 || Math.round(r.width) < 44) out.push(`${Math.round(r.width)} × ${Math.round(r.height)} px target, ${what}`);
       if (touch && el.matches('input:not([type=checkbox], [type=range]), select, textarea') && parseFloat(style.fontSize) < 16) out.push(`small text in ${what}`);
     }
+    // Nothing may lie on top of something to tap, such as a picture that reaches out of its own place.
+    const scrolls = [...document.querySelectorAll('*')].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop]);
+    for (const el of root.querySelectorAll('a, button, input, select, textarea, summary, [role=button]')) {
+      if (el.disabled || el.closest('.sr') || el.matches('.box-tap') || !el.checkVisibility({ contentVisibilityAuto: true })) continue;
+      const target = el.closest('label') ?? el;
+      if (target.getBoundingClientRect().width === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = target.getBoundingClientRect();
+      const over = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]].flatMap(([x, y]) => {
+        const [px, py] = [r.left + r.width * x, r.top + r.height * y];
+        if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return [];
+        const top = document.elementFromPoint(px, py);
+        // A button of its own on top, such as Swap on a row, is meant to be there.
+        return !top || target.contains(top) || top.closest('a, button, label, .toast, .tabs, .entrance') ? [] : [top];
+      });
+      if (over.length) out.push(`"${(el.getAttribute('aria-label') || el.textContent.trim() || `${el.type} ${el.id} ${el.className} in ${el.parentElement.className}`).slice(0, 60)}" is covered by ${over[0].tagName.toLowerCase()}.${over[0].className} in ${over.length} of 5 places`);
+    }
+    for (const [e, top] of scrolls) e.scrollTop = top;
+    if (!scrolls.length) scrollTo(0, 0);
     if (document.querySelectorAll('main').length !== 1) out.push('needs one main area');
     if (document.querySelectorAll('main h1').length !== 1) out.push('needs one main heading');
     const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);

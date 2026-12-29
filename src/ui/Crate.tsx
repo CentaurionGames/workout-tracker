@@ -30,7 +30,7 @@ export function Crate({ n, onClose }: { n: number; onClose: () => void }) {
         <div className="crate-out stack">
           {tower ? <div className="tower-box"><Tower size={Math.min(380, innerHeight * 0.46)} lighthouse={n >= 18} door={n === 20} /></div>
             : crate.from ? <div className="postcard"><BossArt id={crate.from} size={120} /><p>{crate.line}</p></div>
-            : ![5, 8, 10, 12, 17, 19].includes(n) && <SmallArt id={crate.art ?? CRATE_ART[n - 1]!} size={130} className="centred" />}
+            : ![5, 8, 10, 12, 17, 19].includes(n) && <SmallArt id={crate.art ?? CRATE_ART[n - 1]!} size={170} className="centred" />}
           <div className="centre-text"><h2>{crate.name}</h2><p className="quiet">{crate.from ? `From ${BOSSES.find((b) => b.id === crate.from)!.name}` : crate.line}</p></div>
           {n === 5 && <NumberWall />}
           {(n === 8 || n === 17) && <Letter second={n === 17} />}
