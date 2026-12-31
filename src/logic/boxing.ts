@@ -123,12 +123,16 @@ export function suggestedLevel(done: readonly BoxingSession[]): Level {
   return at(2) >= READY ? 3 : at(1) >= READY ? 2 : 1;
 }
 
-export interface BoxingTotals { sessions: number; rounds: number; minutes: number; week: number; longest: number }
+/** Days of boxing to aim for each week. */
+export const BOXING_DAYS = 2;
+
+export interface BoxingTotals { sessions: number; rounds: number; minutes: number; week: number; daysThisWeek: number; longest: number }
 export function boxingTotals(done: readonly BoxingSession[], today: LocalDate): BoxingTotals {
+  const thisWeek = done.filter((b) => weekNumber(b.localDate) === weekNumber(today));
   return {
     sessions: done.length, rounds: done.reduce((n, b) => n + b.done, 0),
     minutes: Math.round(done.reduce((n, b) => n + b.workSeconds, 0) / 60),
-    week: done.filter((b) => weekNumber(b.localDate) === weekNumber(today)).reduce((n, b) => n + b.done, 0),
+    week: thisWeek.reduce((n, b) => n + b.done, 0), daysThisWeek: new Set(thisWeek.map((b) => b.localDate)).size,
     longest: Math.max(0, ...done.map((b) => b.done)),
   };
 }

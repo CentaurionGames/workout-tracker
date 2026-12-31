@@ -6,7 +6,7 @@ import { type Combo, HIT_MARK, HAND, named, SAFETY, TECHNIQUES, type Hit, type T
 import { boxerFrame } from '../figure/boxer';
 import { HEIGHT, WIDTH } from '../figure/rig';
 import { boxingXp } from '../game/xp';
-import { boxingGoals, boxingTotals, buildBoxing, GLOVE_TIMES, LENGTHS, lengthOf, LEVELS, roundsFor, suggestedLevel, type BoxingChoice, type Level } from '../logic/boxing';
+import { BOXING_DAYS, boxingGoals, boxingTotals, buildBoxing, GLOVE_TIMES, LENGTHS, lengthOf, LEVELS, roundsFor, suggestedLevel, type BoxingChoice, type Level } from '../logic/boxing';
 import { plural, shortDate } from '../logic/describe';
 import { painPlan } from '../logic/pain';
 import { Art } from './Art';
@@ -35,11 +35,11 @@ export function Boxer({ hits, southpaw, seated, playing = false, beat = 700 }: {
 export function BoxingCard() {
   const app = useApp();
   const today = useToday();
-  const { week, sessions } = boxingTotals(app.boxing, today);
+  const { daysThisWeek: days, sessions } = boxingTotals(app.boxing, today);
   return (
     <a className="panel plain tile boxing-tile" href="#/boxing">
       <Art name="h-boxing" />
-      <span><strong>Boxing <Icon name="next" size={20} /></strong><span className="quiet">{sessions === 0 ? 'Learn the first punches on your bag' : week > 0 ? `${plural(week, 'round')} this week` : 'Rounds on the bag, 10 to 30 min'}</span></span>
+      <span><strong>Boxing <Icon name="next" size={20} /></strong><span className="quiet">{sessions === 0 ? 'Learn the first punches on your bag' : days < BOXING_DAYS ? `${days} of ${BOXING_DAYS} days this week` : `${days} days this week, goal met`}</span></span>
     </a>
   );
 }

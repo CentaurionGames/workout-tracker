@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AppStore, everything, historyOf } from '../src/app/store';
-import { readBackup, toBackup, toCsv } from '../src/data/backup';
-import { LocalStorage } from '../src/data/storage';
+import { hasCsv, readBackup, toBackup, toCsv } from '../src/data/backup';
+import { DEFAULT_SETTINGS, LocalStorage } from '../src/data/storage';
 import { xpBySession } from '../src/game/xp';
 import { headline, longTerm, personalBests, sessionsPerWeek } from '../src/logic/progress';
 import { exerciseState } from '../src/logic/progression';
@@ -53,8 +53,35 @@ describe('backup', () => {
 describe('spreadsheet', () => {
   it('has a heading and one row for each set', () => {
     const lines = toCsv(year).trim().split('\r\n');
-    expect(lines).toHaveLength(year.sets.length + 1);
+    expect(lines).toHaveLength(year.sets.length + year.sessions.filter((s) => s.status === 'rest').length + 1);
     expect(lines[1]).toMatch(/^2024-01-\d\d,A,Flat press,1,13\.5,\d+,no,standard,8,13\.5,/);
+  });
+  it('has boxing, pushups, stretches and rest days too, by day, with the lifting columns where they were', () => {
+    const log = new Log();
+    log.add(0, 'A', { curl: { reps: [10] } }, { exercises: ['curl'] });
+    log.add(3, 'A', {}, { status: 'rest', painBefore: 6 });
+    const pushup = (id: string, reps: number, loggedAt: number) => ({ id, style: 'bench' as const, reps, localDate: day(1), loggedAt, updatedAt: 1 });
+    const data = {
+      ...year, sessions: log.sessions, sets: log.sets, pushups: [pushup('p2', 8, 2), pushup('p1', 9, 1)],
+      boxing: [{ id: 'b1', minutes: 10, level: 1 as const, seated: true, rounds: 4, done: 3, workSeconds: 180, painBefore: 2, localDate: day(2), startedAt: 1, updatedAt: 1 }],
+      settings: { ...DEFAULT_SETTINGS, stretched: { [`${day(1)}:hips`]: day(1), [`${day(4)}:after`]: day(4) } },
+    };
+    const [head, ...rows] = toCsv(data).trim().split('\r\n').map((l) => l.split(','));
+    expect(head!.slice(0, 15).join()).toBe('date,workout,exercise,set,weight_kg,reps,each_side,variation,target_reps,suggested_kg,pain_before,pain_after,pain_next_morning,session_status,session_id');
+    expect(rows.every((r) => r.length === head!.length)).toBe(true);
+    const of = (r: string[]) => Object.fromEntries(r.map((v, i) => [head![i]!, v]).filter(([, v]) => v !== ''));
+    expect(rows.map((r) => of(r).type)).toEqual(['lifting', 'pushups', 'pushups', 'stretch', 'boxing', 'rest', 'stretch']);
+    expect(of(rows[1]!)).toEqual({ date: day(1), type: 'pushups', workout: 'Pushups', exercise: 'Hands on the bench', set: '1', reps: '9', session_id: 'p1' });
+    expect(of(rows[3]!)).toEqual({ date: day(1), type: 'stretch', workout: 'Stretch', exercise: 'Hip reset' });
+    expect(of(rows[4]!)).toMatchObject({ date: day(2), workout: 'Boxing', minutes: '10', rounds_planned: '4', rounds_done: '3', punching_seconds: '180', seated: 'yes', pain_before: '2' });
+    expect(of(rows[5]!)).toMatchObject({ workout: 'Rest day', pain_before: '6' });
+    expect(of(rows[6]!).exercise).toBe('After a workout');
+  });
+  it('can be saved with only boxing, pushups or stretches logged', () => {
+    const none = { ...year, sessions: [], sets: [], pushups: [], boxing: [], settings: DEFAULT_SETTINGS };
+    expect(hasCsv(none)).toBe(false);
+    expect(hasCsv({ ...none, settings: { ...DEFAULT_SETTINGS, stretched: { [`${day(1)}:hips`]: day(1) } } })).toBe(true);
+    expect(hasCsv({ ...none, pushups: [{ id: 'p', style: 'bench', reps: 5, localDate: day(0), loggedAt: 1, updatedAt: 1 }] })).toBe(true);
   });
 });
 

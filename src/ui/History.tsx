@@ -4,7 +4,7 @@ import { historyOf, store, useApp, useExercise } from '../app/store';
 import type { Exercise, ExerciseId, Variant } from '../config/exercises';
 import { catalogOf, shortName, workoutName } from '../config/plan';
 import { setId, type LoggedSet, type Session } from '../data/types';
-import { toCsv } from '../data/backup';
+import { hasCsv, toCsv } from '../data/backup';
 import { xpBySession } from '../game/xp';
 import { longDate, monthName, VARIANT_CUE, weekdayName, weightText } from '../logic/describe';
 import { ladderFor } from '../logic/ladder';
@@ -70,7 +70,7 @@ export function History() {
     <main className="page">
       <header className="row">
         <div className="row gap12"><a className="icon-btn" href="#/progress" aria-label="Back to Progress"><Icon name="back" /></a><h1>History</h1></div>
-        <button className="chip" disabled={past.length === 0} aria-label="Export spreadsheet" onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export</button>
+        <button className="chip" disabled={!hasCsv(app)} aria-label="Export spreadsheet" onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export</button>
       </header>
       {app.boxing.length > 0 && <p className="quiet small">Your lifting sessions. Rounds on the bag are on the <a href="#/boxing">Boxing page</a>.</p>}
       {past.length === 0 ? <p className="quiet">Every workout you finish will be listed here.</p> : (

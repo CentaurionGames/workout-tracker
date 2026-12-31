@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { go } from '../app/hooks';
 import { store, useApp, useExercise } from '../app/store';
 import { LEG_ATTACHMENT, MUSCLES, RETIRED, type Exercise, type ExerciseId, type LadderKind, type Muscle } from '../config/exercises';
-import { catalogOf, MIN_DAYS, threeDayPlan, usesThreeDayPlan, type Plan, type PlannedWorkout } from '../config/plan';
+import { catalogOf, MIN_DAYS, splitPlan, threeDayPlan, usesSplitPlan, usesThreeDayPlan, type Plan, type PlannedWorkout } from '../config/plan';
 import { DIAL_KG } from '../config/weights';
 import {
   addExercise, addWorkout, deleteCustom, isUsable, moveExercise, moveWorkout, originalPlan, removeExercise,
@@ -99,6 +99,16 @@ function Overview() {
           })}
         </div>
       </section>
+      {!usesSplitPlan(plan) && (
+        <section className="panel stack">
+          <div>
+            <h2>Even split</h2>
+            <p className="quiet">Chest &amp; Shoulders, Back &amp; Legs and Upper Body, in turn, each about 40 to 45 minutes. Over three sessions, chest, back, shoulders, arms and core come up twice and legs once.</p>
+            <p className="quiet small">Replaces your workouts. Your training days, your own exercises and past sessions stay as they are.</p>
+          </div>
+          <button className="btn" onClick={() => save('Even split set up', splitPlan(plan))}>Use the even split</button>
+        </section>
+      )}
       {!usesThreeDayPlan(plan) && (
         <section className="panel stack">
           <div>

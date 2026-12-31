@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useAccount } from '../app/account';
 import { useToday } from '../app/hooks';
 import { everything, historyOf, store, useApp } from '../app/store';
-import { readBackup, toBackup, toCsv, type BackupPreview } from '../data/backup';
+import { hasCsv, readBackup, toBackup, toCsv, type BackupPreview } from '../data/backup';
 import { levelFor } from '../game/levels';
 import { totalXp } from '../game/xp';
 import { plural, shortDate } from '../logic/describe';
@@ -56,7 +56,7 @@ export function DataPanel() {
         : phase === 'on' ? 'Saved on this device. An extra backup now and then is still a good idea.'
         : 'Saved on this device only, for now. Save a backup now and then, and keep it somewhere else.')}</p></div>
       <button className="btn" disabled={empty} onClick={() => void saveFile(`workouts-backup-${today}.json`, toBackup(app), 'application/json')}>Save a backup</button>
-      <button className="btn" disabled={app.sessions.length === 0} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
+      <button className="btn" disabled={!hasCsv(app)} onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
       <button className="btn" disabled={busy} onClick={() => input.current!.click()}>Restore a backup</button>
       {busy && <p className="quiet small">Finish your workout before restoring.</p>}
       <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Backup file"

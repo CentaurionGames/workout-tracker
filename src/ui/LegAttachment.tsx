@@ -17,7 +17,7 @@ export function LegSetup({ onDone }: { onDone?: () => void }) {
   const put = (text: string, to: typeof plan) => store.edit(text, [{ put: 'settings', value: { ...store.get().settings, plan: to } }]);
   return (
     <div className="stack">
-      <p className="quiet">Leg extensions take the place of the side-lying leg raise in your workouts. They start with no plates, then go up through 5, 10, 15, 20, 25 and 30 kg as your reps climb.</p>
+      <p className="quiet">Leg extensions take the place of {plan.workouts.some((w) => w.id === 'split-2') ? 'the glute bridge' : 'the side-lying leg raise'} in your workouts. They start with no plates, then go up through 5, 10, 15, 20, 25 and 30 kg as your reps climb.</p>
       <div className="checks">
         {LEG_EXTENSION_CHECKLIST.map((text, i) => (
           <label className="row setting check" key={text}>
@@ -77,7 +77,7 @@ export function LegCard() {
   return (
     <section className="panel stack">
       <div><strong>Put your new plates to work</strong>
-        <p className="quiet">Your bench's leg attachment is ready to join Leg Day. There are three quick safety checks first. You can also do this later in Settings.</p></div>
+        <p className="quiet">Your bench's leg attachment is ready to join your leg day. There are three quick safety checks first. You can also do this later in Settings.</p></div>
       <div className="row gap12">
         <button className="btn grow" onClick={() => setOpen(true)}>Set it up</button>
         <button className="btn" onClick={done}>Not now</button>

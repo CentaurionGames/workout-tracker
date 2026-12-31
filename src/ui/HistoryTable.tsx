@@ -4,7 +4,7 @@ import { go, useToday } from '../app/hooks';
 import { historyOf, store, useApp } from '../app/store';
 import type { ExerciseId } from '../config/exercises';
 import { exercisesFor, shortName, workoutName } from '../config/plan';
-import { toCsv } from '../data/backup';
+import { hasCsv, toCsv } from '../data/backup';
 import { setId, type LoggedSet, type Session } from '../data/types';
 import { longDate, monthName, planText, shortDate, weekdayName, weightText } from '../logic/describe';
 import { estimateText } from '../logic/progress';
@@ -32,7 +32,7 @@ export function HistoryTable({ id }: { id: string }) {
     <main className="page">
       <header className="row">
         <h1>History</h1>
-        <button className="chip" disabled={past.length === 0}
+        <button className="chip" disabled={!hasCsv(app)}
           onClick={() => void saveFile(`workouts-${today}.csv`, toCsv(app), 'text/csv')}>Export spreadsheet</button>
       </header>
       <div className="history-top">

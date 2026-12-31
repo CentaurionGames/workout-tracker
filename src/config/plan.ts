@@ -37,12 +37,30 @@ export const THREE_DAY_WORKOUTS: readonly PlannedWorkout[] = [
   { id: 'C', name: 'Leg Day', exercises: ['goblet-squat', 'romanian-deadlift', 'incline-press', 'chest-row', 'side-leg-raise', 'lateral-raise', 'curl', 'close-grip-press'] },
 ];
 
-/** The owner's days, changes to exercises and own exercises are kept. */
-export const threeDayPlan = (plan: Plan): Plan => ({ ...plan, workouts: THREE_DAY_WORKOUTS.map((w) => ({ ...w, exercises: [...w.exercises] })) });
+/**
+ * Three workouts of about the same length. Each upper-body area and the core come up in two of them, and legs in one.
+ * The ids are its own, so sessions done on another plan keep the names they had.
+ */
+export const SPLIT_WORKOUTS: readonly PlannedWorkout[] = [
+  { id: 'split-1', name: 'Chest & Shoulders', exercises: ['flat-press', 'shoulder-press', 'lateral-raise', 'triceps-kickback', 'dead-bug', 'ab-roller'] },
+  { id: 'split-2', name: 'Back & Legs', exercises: ['goblet-squat', 'one-arm-row', 'romanian-deadlift', 'glute-bridge', 'curl'] },
+  { id: 'split-3', name: 'Upper Body', exercises: ['incline-press', 'chest-row', 'rear-delt-fly', 'curl', 'close-grip-press', 'dead-bug', 'ab-roller'] },
+];
 
-/** True when the workouts are exactly the three-day ones. */
-export const usesThreeDayPlan = (plan: Plan): boolean =>
-  plan.workouts.length === THREE_DAY_WORKOUTS.length && THREE_DAY_WORKOUTS.every((w, i) => {
+/** The owner's days, changes to exercises and own exercises are kept. */
+const withWorkouts = (plan: Plan, workouts: readonly PlannedWorkout[]): Plan => ({ ...plan, workouts: workouts.map((w) => ({ ...w, exercises: [...w.exercises] })) });
+export const threeDayPlan = (plan: Plan): Plan => withWorkouts(plan, THREE_DAY_WORKOUTS);
+/** The leg attachment stays in if it was already in use. */
+export const splitPlan = (plan: Plan): Plan => {
+  const split = withWorkouts(plan, SPLIT_WORKOUTS);
+  return usesLegAttachment(plan) ? withLegAttachment(split, inPlan(plan, ['leg-curl'])) : split;
+};
+
+/** True when the workouts are exactly the ones that come with that plan. The even split may have the leg attachment in it. */
+export const usesThreeDayPlan = (plan: Plan): boolean => hasExactly(plan, THREE_DAY_WORKOUTS);
+export const usesSplitPlan = (plan: Plan): boolean => hasExactly(withoutLegAttachment(plan), SPLIT_WORKOUTS);
+const hasExactly = (plan: Plan, workouts: readonly PlannedWorkout[]): boolean =>
+  plan.workouts.length === workouts.length && workouts.every((w, i) => {
     const x = plan.workouts[i]!;
     return x.id === w.id && x.name === w.name && x.exercises.join() === w.exercises.join();
   });
@@ -71,18 +89,21 @@ export const usesLegAttachment = (plan: Plan): boolean => inPlan(plan, LEG_ATTAC
 const withExercises = (plan: Plan, change: (w: PlannedWorkout, i: number) => ExerciseId[]): Plan =>
   ({ ...plan, workouts: plan.workouts.map((w, i) => ({ ...w, exercises: [...new Set(change(w, i))] })) });
 
-/** Takes the leg attachment out, with the side-lying leg raise back in its place. */
+/** What the leg attachment takes the place of: the glute bridge in the even split, the side-lying leg raise anywhere else. */
+const givesWay = (w: PlannedWorkout): ExerciseId => (w.id === 'split-2' ? 'glute-bridge' : 'side-leg-raise');
+
+/** Takes the leg attachment out, with the exercise it replaced back in its place. */
 export const withoutLegAttachment = (plan: Plan): Plan => (!usesLegAttachment(plan) ? plan
-  : withExercises(plan, (w) => w.exercises.flatMap((id) => (id === 'leg-extension' ? ['side-leg-raise'] : id === 'leg-curl' ? [] : [id]))));
+  : withExercises(plan, (w) => w.exercises.flatMap((id) => (id === 'leg-extension' ? [givesWay(w)] : id === 'leg-curl' ? [] : [id]))));
 
 /**
- * Puts the leg attachment in, instead of the side-lying leg raise. A plan without that one gets it
+ * Puts the leg attachment in, instead of the exercise that gives way to it. A plan without that one gets it
  * after the last leg exercise of the workout with the most leg work.
  */
 export function withLegAttachment(plan: Plan, curls: boolean): Plan {
   const add: ExerciseId[] = curls ? ['leg-extension', 'leg-curl'] : ['leg-extension'];
   const clean = withoutLegAttachment(plan);
-  if (inPlan(clean, ['side-leg-raise'])) return withExercises(clean, (w) => w.exercises.flatMap((id) => (id === 'side-leg-raise' ? add : [id])));
+  if (clean.workouts.some((w) => w.exercises.includes(givesWay(w)))) return withExercises(clean, (w) => w.exercises.flatMap((id) => (id === givesWay(w) ? add : [id])));
   const catalog = catalogOf(clean);
   const legs = (w: PlannedWorkout) => w.exercises.filter((id) => catalog[id]?.leg).length;
   const used = clean.workouts.filter((w) => w.exercises.length > 0);

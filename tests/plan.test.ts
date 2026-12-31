@@ -2,13 +2,14 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { AppStore, historyOf } from '../src/app/store';
 import { swapOptions } from '../src/config/exercises';
-import { catalogOf, DEFAULT_PLAN, exercisesFor, threeDayPlan, usesLegAttachment, usesThreeDayPlan, withLegAttachment, withNewTriceps, withoutLegAttachment, type Plan } from '../src/config/plan';
+import { catalogOf, DEFAULT_PLAN, exercisesFor, splitPlan, threeDayPlan, usesLegAttachment, usesSplitPlan, usesThreeDayPlan, withLegAttachment, withNewTriceps, withoutLegAttachment, workoutName, type Plan } from '../src/config/plan';
 import { readBackup, toBackup, toCsv } from '../src/data/backup';
 import { DEFAULT_SETTINGS, LocalStorage } from '../src/data/storage';
 import { totalXp, xpBySession } from '../src/game/xp';
-import { nextPlannedDay } from '../src/logic/describe';
+import { minutesFor, nextPlannedDay } from '../src/logic/describe';
 import { addExercise, addWorkout, deleteCustom, isUsable, moveExercise, moveWorkout, originalPlan, removeExercise, removeWorkout, renameWorkout, saveCustom, tweakExercise, youtubeId } from '../src/logic/editPlan';
 import { exerciseState } from '../src/logic/progression';
+import { isOffForPain, painSwaps } from '../src/logic/pain';
 import { nextWorkout } from '../src/logic/sessions';
 import { streak } from '../src/logic/streak';
 import { day, fullWorkout, Log } from './helpers';
@@ -161,6 +162,54 @@ describe('the three-day plan', () => {
     expect(swapOptions('triceps-extension', ['curl', 'triceps-extension'])).toEqual(['triceps-kickback', 'close-grip-press', 'floor-press']);
     expect(swapOptions('triceps-kickback', ['triceps-kickback', 'floor-press'])).toEqual(['close-grip-press']);
     expect(swapOptions('curl', ['curl'])).toEqual([]);
+  });
+});
+
+describe('the even split', () => {
+  const split = splitPlan({ ...saveCustom(DEFAULT_PLAN, own), days: [1, 4, 6] });
+  const catalog = catalogOf(split);
+
+  it('keeps the days and own exercises, and is left alone on opening', () => {
+    expect(split).toMatchObject({ days: [1, 4, 6], custom: [own] });
+    expect(usesSplitPlan(split)).toBe(true);
+    expect(usesSplitPlan(threeDayPlan(split))).toBe(false);
+    expect(withNewTriceps(split)).toBe(split);
+  });
+  it('trains each upper-body area and the core in two workouts, and legs in one', () => {
+    const count = (test: (id: string) => boolean) => split.workouts.filter((w) => w.exercises.some(test)).length;
+    for (const m of ['chest', 'back', 'shoulders', 'core']) expect(count((id) => catalog[id]!.muscle === m), m).toBe(2);
+    expect(count((id) => id === 'curl')).toBe(2);
+    expect(count((id) => id === 'close-grip-press' || id === 'triceps-kickback')).toBe(2);
+    expect(count((id) => catalog[id]!.leg)).toBe(1);
+  });
+  it('has workouts of about the same length, with the leg attachment or without', () => {
+    const minutes = (p: Plan) => p.workouts.map((w) => minutesFor(w.exercises.map((id) => catalog[id]!)));
+    expect(minutes(split)).toEqual([40, 40, 45]);
+    expect(minutes(withLegAttachment(split, false))).toEqual([40, 45, 45]);
+  });
+  it('gives the glute bridge\'s place to the leg attachment, whichever is set up first', () => {
+    const on = withLegAttachment(split, false);
+    expect(exercisesFor('split-2', on)).toEqual(['goblet-squat', 'one-arm-row', 'romanian-deadlift', 'leg-extension', 'curl']);
+    expect(splitPlan(withLegAttachment(threeDayPlan(split), false))).toEqual(on);
+    expect(usesSplitPlan(on)).toBe(true);
+    expect(withoutLegAttachment(on)).toEqual(split);
+  });
+  it('has both ab exercises in two workouts', () => {
+    expect(split.workouts.filter((w) => w.exercises.includes('dead-bug') && w.exercises.includes('ab-roller')).map((w) => w.id)).toEqual(['split-1', 'split-3']);
+  });
+  it('has something seated for everything that is off on a sore day', () => {
+    for (const w of split.workouts) {
+      const swaps = painSwaps(w.exercises);
+      for (const id of w.exercises) if (isOffForPain(catalog[id]!)) expect(swaps.has(id), id).toBe(true);
+    }
+  });
+  it('starts from its first workout, and leaves the names of past sessions alone', () => {
+    const log = new Log();
+    log.add(0, 'B', fullWorkout('B'));
+    expect(nextWorkout({ ...log.history, plan: split })).toBe('split-1');
+    log.add(2, 'split-1', { curl: { reps: [10, 10] } }, { exercises: ['curl'] });
+    expect(nextWorkout({ ...log.history, plan: split })).toBe('split-2');
+    expect(workoutName('B', split, 'Shoulders & Core')).toBe('Shoulders & Core');
   });
 });
 

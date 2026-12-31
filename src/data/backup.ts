@@ -1,7 +1,9 @@
 import { lookup, MUSCLES, type Exercise, type ExerciseId } from '../config/exercises';
 import { catalogOf, DEFAULT_PLAN, shortName, workoutName, type Plan, type Tweak } from '../config/plan';
-import { DEFAULT_BOXING, GLOVE_TIMES, LENGTHS, type BoxingChoice } from '../logic/boxing';
+import { DEFAULT_BOXING, GLOVE_TIMES, LENGTHS, LEVELS, type BoxingChoice } from '../logic/boxing';
+import { PUSHUP_STYLE } from '../logic/pushups';
 import { inOrder } from '../logic/sessions';
+import { routineOf } from '../logic/stretch';
 import { finishOf } from '../config/finishes';
 import { DEFAULT_SETTINGS, type AppData, type Marks, type Settings } from './storage';
 import { PUSHUP_STYLES, SCHEMA_VERSION, type Adjustment, type BoxingSession, type LoggedSet, type PushupSet, type Session, type SkippedExercise } from './types';
@@ -248,21 +250,48 @@ export function readBackup(contents: string): BackupPreview {
 const CSV_COLUMNS = [
   'date', 'workout', 'exercise', 'set', 'weight_kg', 'reps', 'each_side', 'variation', 'target_reps', 'suggested_kg',
   'pain_before', 'pain_after', 'pain_next_morning', 'session_status', 'session_id',
+  // Newer columns go last, so the ones before stay where they were.
+  'type', 'minutes', 'level', 'rounds_planned', 'rounds_done', 'punching_seconds', 'seated',
 ] as const;
+type CsvRow = { date: string; type: 'lifting' | 'rest' | 'boxing' | 'pushups' | 'stretch' } & Partial<Record<(typeof CSV_COLUMNS)[number], string | number>>;
 
-/** One row for each set, oldest first. */
+/** Whether there is anything to put in the spreadsheet. */
+export const hasCsv = (data: AppData): boolean =>
+  data.sessions.some((s) => s.status !== 'active') || data.boxing.length > 0 || data.pushups.length > 0 || Object.keys(data.settings.stretched).length > 0;
+
+/** One row for each lifting set, rest day, boxing workout, pushup set and stretch, oldest day first. */
 export function toCsv(data: AppData): string {
-  const { plan } = data.settings;
+  const { plan, stretched } = data.settings;
   const catalog = catalogOf(plan);
-  const rows = inOrder(data.sessions).flatMap((s) => data.sets
-    .filter((x) => x.sessionId === s.id)
-    .sort((a, b) => s.exercises.indexOf(a.exerciseId) - s.exercises.indexOf(b.exerciseId)
-      || a.exerciseId.localeCompare(b.exerciseId) || a.n - b.n)
-    .map((x) => [
-      x.localDate, shortName(workoutName(s.workout, plan, s.workoutName)), lookup(catalog, x.exerciseId).name, x.n, x.weightKg, x.reps,
-      lookup(catalog, x.exerciseId).sides === 2 ? 'yes' : 'no', x.variant, x.targetReps, x.suggestedKg,
-      s.painBefore ?? '', s.painAfter ?? '', s.painNextMorning ?? '', s.status, s.id,
-    ]));
+  const lifting = inOrder(data.sessions).flatMap((s): CsvRow[] => {
+    const pain = { pain_before: s.painBefore ?? '', pain_after: s.painAfter ?? '', pain_next_morning: s.painNextMorning ?? '', session_status: s.status, session_id: s.id };
+    if (s.status === 'rest') return [{ date: s.localDate, type: 'rest', workout: 'Rest day', ...pain }];
+    return data.sets
+      .filter((x) => x.sessionId === s.id)
+      .sort((a, b) => s.exercises.indexOf(a.exerciseId) - s.exercises.indexOf(b.exerciseId)
+        || a.exerciseId.localeCompare(b.exerciseId) || a.n - b.n)
+      .map((x) => ({
+        date: x.localDate, type: 'lifting', workout: shortName(workoutName(s.workout, plan, s.workoutName)), exercise: lookup(catalog, x.exerciseId).name,
+        set: x.n, weight_kg: x.weightKg, reps: x.reps, each_side: lookup(catalog, x.exerciseId).sides === 2 ? 'yes' : 'no', variation: x.variant,
+        target_reps: x.targetReps, suggested_kg: x.suggestedKg, ...pain,
+      }));
+  });
+  const boxing = [...data.boxing].sort((a, b) => a.startedAt - b.startedAt).map((b): CsvRow => ({
+    date: b.localDate, type: 'boxing', workout: 'Boxing', pain_before: b.painBefore ?? '', session_id: b.id, minutes: b.minutes, level: LEVELS[b.level].name,
+    rounds_planned: b.rounds, rounds_done: b.done, punching_seconds: b.workSeconds, seated: b.seated ? 'yes' : 'no',
+  }));
+  const setsOn = new Map<string, number>();
+  const pushups = [...data.pushups].sort((a, b) => a.loggedAt - b.loggedAt).map((p): CsvRow => {
+    const set = (setsOn.get(p.localDate) ?? 0) + 1;
+    setsOn.set(p.localDate, set);
+    return { date: p.localDate, type: 'pushups', workout: 'Pushups', exercise: PUSHUP_STYLE[p.style].name, set, reps: p.reps, session_id: p.id };
+  });
+  // The one after a workout is made up on the day, so it is not in the list of routines.
+  const stretches = Object.entries(stretched).map(([mark, date]): CsvRow =>
+    ({ date, type: 'stretch', workout: 'Stretch', exercise: routineOf(mark.slice(mark.indexOf(':') + 1))?.name ?? 'After a workout' }));
+  const rows = [...lifting, ...boxing, ...pushups, ...stretches]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .map((r) => CSV_COLUMNS.map((c) => r[c] ?? ''));
   // Names are typed by hand, and a spreadsheet would run one that starts like a formula.
   const safe = (v: string | number) => (typeof v === 'string' && /^[=+\-@\t]/.test(v) ? `'${v}` : String(v));
   const cell = (raw: string | number) => (/[",\n]/.test(String(raw)) ? `"${safe(raw).replaceAll('"', '""')}"` : safe(raw));

@@ -70,7 +70,9 @@ describe('boxing history', () => {
   });
   it('adds up rounds, minutes and milestones', () => {
     const done = [bout('a'), bout('b', { localDate: day(8), startedAt: 2, done: 7, workSeconds: 420 })];
-    expect(boxingTotals(done, day(8))).toEqual({ sessions: 2, rounds: 11, minutes: 11, week: 7, longest: 7 });
+    expect(boxingTotals(done, day(8))).toEqual({ sessions: 2, rounds: 11, minutes: 11, week: 7, daysThisWeek: 1, longest: 7 });
+    const twice = [...done, bout('c', { localDate: day(8), startedAt: 3 }), bout('d', { localDate: day(9), startedAt: 4 })];
+    expect(boxingTotals(twice, day(9)).daysThisWeek).toBe(2);
     expect(boxingGoals(done).slice(0, 3)).toEqual([{ goal: 1, reached: day(0) }, { goal: 10, reached: day(8) }, { goal: 25, reached: null }]);
   });
   it('goes through a backup, and backups from before still open', () => {
